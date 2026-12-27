@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { ViewTransition, useState } from "react";
 import Link from "next/link";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -18,6 +18,7 @@ import { useWeather } from "@/hooks/useWeather";
 import { formatDate } from "@/lib/dates";
 import { bookingUrl, formatFromPrice, plural, shareText, shareUrl } from "@/lib/format";
 import { haversineDistance } from "@/lib/distance";
+import { photoTransitionName } from "@/lib/motion";
 import { groupByDate, matchesFilter } from "@/lib/results";
 import type { Now } from "@/lib/results";
 import { tokens } from "@/lib/theme";
@@ -160,7 +161,11 @@ function Detail({
   return (
     <>
       <ResultsToolbar today={today} search={search} onChange={update} leading={back} showListControls={false} />
+      {/* Fades the page out and in when moving to or from the list. */}
+      <ViewTransition enter="rf-swap" exit="rf-swap" default="none">
       <PageBody>
+        {/* Shares a name with this course's photo in the list, so one grows into the other. */}
+        <ViewTransition name={photoTransitionName(course.id)} share="rf-photo" default="none">
         <Box
           sx={{
             position: "relative",
@@ -200,6 +205,7 @@ function Detail({
             </Box>
           </Box>
         </Box>
+        </ViewTransition>
 
         <Box
           sx={{
@@ -276,34 +282,43 @@ function Detail({
           </Alert>
         )}
 
-        {groups.map(([date, times]) => (
-          <Box component="section" key={date} sx={{ mb: 4 }}>
-            {search.dates.length > 1 && (
-              <Typography component="h2" variant="h3" sx={{ fontSize: "1.375rem", mb: 1.5 }}>
-                {formatDate(date, { weekday: "long", month: "long", day: "numeric" })}
-              </Typography>
-            )}
-            <Box sx={tileGridSx}>
-              {times.map((teeTime, i) => (
-                <TeeTimeTile
-                  key={`${date}-${i}`}
-                  course={course}
-                  teeTime={teeTime}
-                  weather={weatherAt(forecast.hours, teeTime)}
-                  sunset={sunsetOn(date)}
-                  onShare={handleShare}
-                />
+        {/* Keyed by the chosen day, so picking another cross-fades the tee times. */}
+        {groups.length > 0 && (
+          <ViewTransition key={search.day ?? "all"} enter="rf-swap" exit="rf-swap" default="none">
+            <div>
+              {groups.map(([date, times]) => (
+                <Box component="section" key={date} sx={{ mb: 4 }}>
+                  {search.dates.length > 1 && (
+                    <Typography component="h2" variant="h3" sx={{ fontSize: "1.375rem", mb: 1.5 }}>
+                      {formatDate(date, { weekday: "long", month: "long", day: "numeric" })}
+                    </Typography>
+                  )}
+                  <Box sx={tileGridSx}>
+                    {times.map((teeTime, i) => (
+                      <TeeTimeTile
+                        key={`${date}-${i}`}
+                        course={course}
+                        teeTime={teeTime}
+                        weather={weatherAt(forecast.hours, teeTime)}
+                        sunset={sunsetOn(date)}
+                        onShare={handleShare}
+                      />
+                    ))}
+                  </Box>
+                </Box>
               ))}
-            </Box>
-          </Box>
-        ))}
+            </div>
+          </ViewTransition>
+        )}
 
         {stillLoading && (
-          <Box sx={tileGridSx} aria-hidden>
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} variant="rounded" height={136} sx={{ borderRadius: 3 }} />
-            ))}
-          </Box>
+          <ViewTransition exit="rf-fade" default="none">
+            <Box sx={tileGridSx} aria-hidden>
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} variant="rounded" height={136} sx={{ borderRadius: 3 }} />
+              ))}
+            </Box>
+          </ViewTransition>
         )}
 
         {!stillLoading && teeTimes.length === 0 && (
@@ -332,6 +347,7 @@ function Detail({
           </Box>
         )}
       </PageBody>
+      </ViewTransition>
 
       <Snackbar
         open={copied}

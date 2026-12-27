@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { CourseDay, TeeTimesResponse } from "@/lib/types";
 
 type DayState =
@@ -48,10 +48,13 @@ export function TeeTimesProvider({ children }: { children: React.ReactNode }) {
       )
       .then((next) => {
         inFlight.current.delete(date);
-        // Keep showing what we have if a background refresh fails.
-        setDays((prev) =>
-          next.status === "error" && prev[date]?.status === "ready" ? prev : { ...prev, [date]: next }
-        );
+        // A transition, so the results can animate in rather than snap into place.
+        startTransition(() => {
+          // Keep showing what we have if a background refresh fails.
+          setDays((prev) =>
+            next.status === "error" && prev[date]?.status === "ready" ? prev : { ...prev, [date]: next }
+          );
+        });
       });
   }, []);
 

@@ -1,0 +1,163 @@
+/*
+ * Motion for the whole app.
+ *
+ * Two kinds live here. Keyframes are referenced by name from components. The
+ * ::view-transition rules style React's <ViewTransition>, which is what moves
+ * cards to new positions and carries a course photo between pages; they have to
+ * be global because the browser draws those snapshots outside the page.
+ *
+ * Browsers without view transitions simply swap content instantly.
+ */
+
+:root {
+  --rf-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --rf-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes rf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rf-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes rf-shrink-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes rf-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+@keyframes rf-heart-pop {
+  from {
+    transform: scale(0.55);
+  }
+}
+@keyframes rf-heart-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes rf-heart-release {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes rf-chip-pop {
+  50% {
+    transform: scale(1.06);
+  }
+}
+/* The sun sinks below the edge of its box and comes back. */
+@keyframes rf-sun-dip {
+  45% {
+    transform: translateY(85%);
+  }
+}
+
+/* Let clicks through to the page while something is animating. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Only the pieces we name animate. Everything else shows its new state at once. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+
+/*
+ * The sticky toolbar stays put, above cards that are gliding underneath it.
+ * It has no animation of its own, so a transition that changes nothing else
+ * ends at once instead of holding up the next one.
+ */
+::view-transition-group(rf-toolbar) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(rf-toolbar) {
+  display: none;
+}
+::view-transition-new(rf-toolbar) {
+  animation: none;
+}
+
+/* Course cards: glide when the order changes, rise in, shrink out. */
+::view-transition-group(.rf-card) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--rf-ease-out);
+}
+::view-transition-new(.rf-card-in) {
+  animation: 320ms var(--rf-ease-out) both rf-rise-in;
+}
+::view-transition-old(.rf-card-out) {
+  animation: 160ms ease-in both rf-shrink-out;
+}
+::view-transition-new(.rf-stagger-1) { animation-delay: 35ms; }
+::view-transition-new(.rf-stagger-2) { animation-delay: 70ms; }
+::view-transition-new(.rf-stagger-3) { animation-delay: 105ms; }
+::view-transition-new(.rf-stagger-4) { animation-delay: 140ms; }
+::view-transition-new(.rf-stagger-5) { animation-delay: 175ms; }
+::view-transition-new(.rf-stagger-6) { animation-delay: 210ms; }
+::view-transition-new(.rf-stagger-7) { animation-delay: 245ms; }
+::view-transition-new(.rf-stagger-8) { animation-delay: 280ms; }
+
+/* One block of content replacing another: a page, or a day's tee times. */
+::view-transition-old(.rf-swap) {
+  animation: 140ms ease-in both rf-fade-out;
+}
+::view-transition-new(.rf-swap) {
+  animation: 260ms var(--rf-ease-out) 90ms both rf-rise-in;
+}
+
+/* Loading placeholders step aside. */
+::view-transition-old(.rf-fade) {
+  animation: 140ms ease-in both rf-fade-out;
+}
+
+/* A course photo growing from its card into the top of the course page. */
+::view-transition-group(.rf-photo) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--rf-ease-out);
+  border-radius: 14px;
+  overflow: clip;
+}
+/* Crop rather than squash while the two shapes differ. */
+::view-transition-old(.rf-photo),
+::view-transition-new(.rf-photo) {
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

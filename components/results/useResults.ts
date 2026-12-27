@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { favoritesStore } from "@/hooks/preferences";
 import { useKnownLocation, useLocation } from "@/hooks/useLocation";
 import { useSearch } from "@/hooks/useSearch";
@@ -22,6 +22,9 @@ export const useResults = (now: Now, options: { ignoreCourseFilters?: boolean } 
   const location = useLocation();
   useKnownLocation();
   const favorites = favoritesStore.useValue();
+  // The heart fills at once; re-sorting waits a beat as a transition, which is
+  // what lets the cards glide to their new places.
+  const orderingFavorites = useDeferredValue(favorites);
   const weather = useWeather(search.dates, location.coords).days;
 
   const { date, hours, minutes } = now;
@@ -33,14 +36,14 @@ export const useResults = (now: Now, options: { ignoreCourseFilters?: boolean } 
         ignoreCourseFilters ? { ...search, range: false, within: null, favorites: false } : search,
         { date, hours, minutes },
         location.coords,
-        favorites
+        orderingFavorites
       ),
-    [loaded, search, ignoreCourseFilters, date, hours, minutes, location.coords, favorites]
+    [loaded, search, ignoreCourseFilters, date, hours, minutes, location.coords, orderingFavorites]
   );
 
   const courses = useMemo(
-    () => sortResults(results.courses, search.sort, favorites),
-    [results.courses, search.sort, favorites]
+    () => sortResults(results.courses, search.sort, orderingFavorites),
+    [results.courses, search.sort, orderingFavorites]
   );
 
   return {

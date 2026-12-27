@@ -7,11 +7,13 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import AirIcon from "@mui/icons-material/Air";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import IosShareIcon from "@mui/icons-material/IosShare";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import WaterDropOutlinedIcon from "@mui/icons-material/WaterDropOutlined";
 import WbTwilightIcon from "@mui/icons-material/WbTwilight";
+import { useSeenOnce } from "@/hooks/useSeenOnce";
 import { calendarUrl } from "@/lib/calendar";
 import { formatClock } from "@/lib/dates";
 import { bookingUrl, formatPrice } from "@/lib/format";
@@ -22,6 +24,35 @@ import type { HourWeather } from "@/lib/weather";
 import WeatherIcon from "./WeatherIcon";
 
 const detailIconSx = { fontSize: 14, opacity: 0.75 };
+
+/** The sunset warning. Its sun dips below the horizon once, the first time it scrolls into view. */
+function SunsetNote({ sunset, delayMs }: { sunset: ClockTime; delayMs: number }) {
+  const [ref, seen] = useSeenOnce<HTMLDivElement>();
+  return (
+    <Box
+      ref={ref}
+      sx={{
+        mt: 0.5,
+        display: "flex",
+        alignItems: "center",
+        gap: 0.5,
+        fontSize: "0.75rem",
+        fontWeight: 600,
+        color: tokens.gold,
+      }}
+    >
+      <Box component="span" sx={{ display: "inline-flex", overflow: "hidden" }}>
+        <WbTwilightIcon
+          sx={{
+            fontSize: 14,
+            animation: seen ? `rf-sun-dip 1100ms ease-in-out ${delayMs}ms` : undefined,
+          }}
+        />
+      </Box>
+      Sunset {formatClock(sunset)}
+    </Box>
+  );
+}
 
 /** One bookable slot. The tile opens the course's booking site on that day. */
 export default function TeeTimeTile({
@@ -75,8 +106,14 @@ export default function TeeTimeTile({
           borderColor: "divider",
           borderRadius: 3,
           p: 1.75,
-          transition: "border-color 140ms, box-shadow 140ms",
+          transition: "border-color 140ms, box-shadow 140ms, transform 140ms",
           "&:hover": { borderColor: "primary.main", boxShadow: "0 6px 18px -10px rgba(14, 107, 72, 0.5)" },
+          // Lift only where there is a pointer to hover with; on touch it would stick.
+          "@media (hover: hover)": {
+            "&:hover": { transform: "translateY(-2px)" },
+            "&:hover .book-arrow": { transform: "translateX(3px)" },
+          },
+          "&:active": { transform: "scale(0.98)" },
           "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
         }}
       >
@@ -113,28 +150,18 @@ export default function TeeTimeTile({
             </span>
           </Box>
         )}
-        {late && sunset && (
-          <Box
-            sx={{
-              mt: 0.5,
-              display: "flex",
-              alignItems: "center",
-              gap: 0.5,
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              color: tokens.gold,
-            }}
-          >
-            <WbTwilightIcon sx={{ fontSize: 14 }} />
-            Sunset {formatClock(sunset)}
-          </Box>
-        )}
+        {/* Staggered by the minute, so a row of tiles dips one after another. */}
+        {late && sunset && <SunsetNote sunset={sunset} delayMs={teeTime.time.minutes * 6} />}
         <Box sx={{ mt: "auto", pt: 1.25, display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1 }}>
           <Box component="span" sx={{ fontWeight: 700, fontSize: "0.9375rem" }}>
             {price ?? <Box component="span" sx={{ fontWeight: 500, color: "text.disabled" }}>See price</Box>}
           </Box>
-          <Box component="span" sx={{ fontSize: "0.8125rem", fontWeight: 600, color: "primary.main" }}>
+          <Box
+            component="span"
+            sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, fontSize: "0.8125rem", fontWeight: 600, color: "primary.main" }}
+          >
             Book
+            <ArrowForwardIcon className="book-arrow" sx={{ fontSize: 14, transition: "transform 160ms var(--rf-ease-out)" }} />
           </Box>
         </Box>
       </Box>

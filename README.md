@@ -50,6 +50,14 @@ Stored in the visitor's `localStorage`, never on a server:
 
 Location is only requested when the visitor asks for it ("Use my location", the Nearest sort, or a distance limit), or silently if they have already granted it.
 
+### Motion
+
+The small animations are CSS plus React's `<ViewTransition>`, with no animation library. `app/motion.css` holds the keyframes and the view-transition styles, and has the notes on how they fit together.
+
+- Course cards glide when the order changes, rise in as results arrive, and shrink out when a filter removes them. A course's photo grows from its card into the top of the course page and back.
+- View transitions only run for updates React treats as transitions, so the things that reorder results are made transitions on purpose: tee times arriving (`startTransition` in `hooks/useTeeTimes.tsx`), and saved favorites and preferences (`useDeferredValue` in `useResults.ts` and `hooks/useSearch.ts`).
+- Browsers without view transitions swap content instantly. Visitors who ask their device to reduce motion get no animation at all.
+
 ## Courses
 
 Every course is one small file in `lib/courseHandlers/`, registered in `lib/courseHandlers/index.ts`.
@@ -143,9 +151,11 @@ app/
   api/weather/route.ts        Forecasts from Open-Meteo, daily and hourly
   api/calendar/route.ts       An .ics calendar entry for one tee time
   manifest.ts                 Makes the site installable
+  motion.css                  Keyframes and view-transition styles
 components/
   search/                     Day picker and the other search controls
   results/                    Results list, map, course page, tee time tiles
+  motion/                     Animated pieces shared across pages
 hooks/                        URL search state, localStorage, location, data fetching
 lib/
   courseHandlers/             One file per course

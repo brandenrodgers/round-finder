@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
@@ -27,18 +28,7 @@ function Forecast({ weather, full = false }: { weather: WeatherData | undefined;
   );
 }
 
-/**
- * The searched days with their forecast and how many tee times each has.
- * With several days it doubles as a filter; with one it is just a summary.
- */
-export default function DayTabs({
-  dates,
-  selected,
-  onSelect,
-  counts,
-  failed = [],
-  weather,
-}: {
+type Props = {
   dates: string[];
   selected: string | null;
   onSelect: (day: string | null) => void;
@@ -47,22 +37,65 @@ export default function DayTabs({
   /** Dates whose request failed, so they don't look like they are still loading. */
   failed?: string[];
   weather: WeatherByDate;
-}) {
-  if (dates.length === 1) {
-    const [date] = dates;
-    return (
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", minHeight: 24 }}
-      >
-        <Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
-          {formatDate(date, { weekday: "long", month: "long", day: "numeric" })}
-        </Box>
-        <Forecast weather={weather[date]} full />
-      </Typography>
-    );
-  }
+};
+
+/**
+ * The searched days with their forecast and how many tee times each has.
+ * With several days it doubles as a filter; with one it is just a summary.
+ */
+export default function DayTabs(props: Props) {
+  const { dates, weather } = props;
+  if (dates.length > 1) return <Tabs {...props} />;
+
+  const [date] = dates;
+  return (
+    <Typography
+      variant="body2"
+      color="text.secondary"
+      sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", minHeight: 24 }}
+    >
+      <Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
+        {formatDate(date, { weekday: "long", month: "long", day: "numeric" })}
+      </Box>
+      <Forecast weather={weather[date]} full />
+    </Typography>
+  );
+}
+
+const PILL_TRANSITION = "transform 280ms var(--rf-ease-out), width 280ms var(--rf-ease-out)";
+
+function Tabs({ dates, selected, onSelect, counts, failed = [], weather }: Props) {
+  const list = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+
+  // One dark pill sits behind the selected tab and slides when the selection
+  // moves. It is positioned by hand because the tabs size themselves to their text.
+  useLayoutEffect(() => {
+    const listNode = list.current;
+    const pillNode = pill.current;
+    if (!listNode || !pillNode) return;
+
+    const place = () => {
+      const tab = listNode.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!tab) return;
+      pillNode.style.width = `${tab.offsetWidth}px`;
+      pillNode.style.height = `${tab.offsetHeight}px`;
+      pillNode.style.transform = `translate(${tab.offsetLeft}px, ${tab.offsetTop}px)`;
+      pillNode.style.opacity = "1";
+    };
+    place();
+    // Slide from now on, but not into the very first position.
+    const frame = requestAnimationFrame(() => {
+      pillNode.style.transition = PILL_TRANSITION;
+    });
+    // Tabs change width as counts and forecasts arrive.
+    const observer = new ResizeObserver(place);
+    Array.from(listNode.children).forEach((child) => observer.observe(child));
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [selected, dates]);
 
   const pending = dates.some((date) => counts[date] === undefined && !failed.includes(date));
   const total = pending ? undefined : dates.reduce((sum, date) => sum + (counts[date] ?? 0), 0);
@@ -74,9 +107,13 @@ export default function DayTabs({
 
   return (
     <Box
+      ref={list}
       role="tablist"
       aria-label="Days"
       sx={{
+        position: "relative",
+        // Layers, back to front: tab backgrounds, the pill, tab text.
+        isolation: "isolate",
         display: "flex",
         gap: 1,
         overflowX: "auto",
@@ -87,6 +124,21 @@ export default function DayTabs({
         "&::-webkit-scrollbar": { display: "none" },
       }}
     >
+      <Box
+        ref={pill}
+        component="span"
+        aria-hidden
+        sx={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          zIndex: 1,
+          opacity: 0,
+          borderRadius: 3,
+          bgcolor: "text.primary",
+          pointerEvents: "none",
+        }}
+      />
       {tabs.map((tab) => {
         const active = tab.key === selected;
         return (
@@ -103,14 +155,29 @@ export default function DayTabs({
               font: "inherit",
               flexShrink: 0,
               textAlign: "left",
+              position: "relative",
               px: 1.75,
               py: 1,
               borderRadius: 3,
-              border: 1,
-              borderColor: active ? "text.primary" : "divider",
-              bgcolor: active ? "text.primary" : "background.paper",
+              border: 0,
+              bgcolor: "transparent",
               color: active ? "#fff" : "text.primary",
-              "&:hover": { borderColor: "text.primary" },
+              transition: "color 200ms",
+              // The tab's own surface, drawn beneath the pill.
+              "&::before": {
+                content: '""',
+                position: "absolute",
+                inset: 0,
+                zIndex: 0,
+                borderRadius: "inherit",
+                border: 1,
+                borderStyle: "solid",
+                borderColor: "divider",
+                bgcolor: "background.paper",
+                transition: "border-color 140ms",
+              },
+              "&:hover::before": { borderColor: "text.primary" },
+              "& > *": { position: "relative", zIndex: 2 },
               "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
             }}
           >

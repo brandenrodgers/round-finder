@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useDeferredValue, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { parseSearch, serializeSearch, toPreferences } from "@/lib/search";
 import type { Search } from "@/lib/search";
@@ -14,7 +14,10 @@ export const useSearch = (today: string) => {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const preferences = preferencesStore.useValue();
+  // Saving a preference can change the search before the URL catches up (a
+  // param missing from the URL falls back to what is saved). Deferring it makes
+  // that change a transition like the URL's own, so results animate either way.
+  const preferences = useDeferredValue(preferencesStore.useValue());
   const query = params.toString();
 
   const search = useMemo(

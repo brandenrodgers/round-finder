@@ -1,9 +1,11 @@
 "use client";
 
+import { ViewTransition } from "react";
 import Link from "next/link";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { formatClock } from "@/lib/dates";
+import { photoTransitionName } from "@/lib/motion";
 import { formatDistance, formatFromPrice, formatWeekdayAndDay, plural } from "@/lib/format";
 import { groupByDate } from "@/lib/results";
 import type { CourseResult } from "@/lib/results";
@@ -111,15 +113,18 @@ export default function CourseCard({ result, href }: { result: CourseResult; hre
           "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
         }}
       >
-        <Box sx={{ aspectRatio: "16 / 8", overflow: "hidden", bgcolor: "rgba(20, 33, 27, 0.08)" }}>
-          <Box
-            component="img"
-            src={course.image}
-            alt=""
-            loading="lazy"
-            sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transition: "transform 400ms" }}
-          />
-        </Box>
+        {/* Shares a name with the photo on the course page, so one grows into the other. */}
+        <ViewTransition name={photoTransitionName(course.id)} share="rf-photo" default="none">
+          <Box sx={{ aspectRatio: "16 / 8", overflow: "hidden", bgcolor: "rgba(20, 33, 27, 0.08)" }}>
+            <Box
+              component="img"
+              src={course.image}
+              alt=""
+              loading="lazy"
+              sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transition: "transform 400ms" }}
+            />
+          </Box>
+        </ViewTransition>
         <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.25, flex: 1 }}>
           <Box>
             <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1.5 }}>

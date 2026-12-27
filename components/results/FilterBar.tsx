@@ -15,7 +15,8 @@ import { DISTANCE_OPTIONS, NO_FILTERS, PRICE_OPTIONS, hasFilters } from "@/lib/s
 import type { Search } from "@/lib/search";
 import { tokens } from "@/lib/theme";
 
-const chipSx = (active: boolean) => ({
+/** `pop` plays a small bounce; it is only set once someone has used the filters. */
+const chipSx = (active: boolean, pop = false) => ({
   appearance: "none",
   cursor: "pointer",
   font: "inherit",
@@ -33,21 +34,26 @@ const chipSx = (active: boolean) => ({
   fontSize: "0.8125rem",
   fontWeight: 600,
   whiteSpace: "nowrap",
+  transition: "background-color 180ms, border-color 180ms, color 180ms, transform 120ms",
+  animation: active && pop ? "rf-chip-pop 260ms var(--rf-ease-out)" : "none",
+  "&:active": { transform: "scale(0.96)" },
   "&:hover": { borderColor: active ? "primary.dark" : "rgba(20, 33, 27, 0.3)" },
   "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
 });
 
 function ToggleChip({
   active,
+  pop,
   onToggle,
   children,
 }: {
   active: boolean;
+  pop: boolean;
   onToggle: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <Box component="button" type="button" aria-pressed={active} onClick={onToggle} sx={chipSx(active)}>
+    <Box component="button" type="button" aria-pressed={active} onClick={onToggle} sx={chipSx(active, pop)}>
       {children}
     </Box>
   );
@@ -61,10 +67,12 @@ function LimitChip({
   describe,
   anyLabel,
   note,
+  pop,
   onChange,
 }: {
   /** What the limit is on, shown when none is set, e.g. "Price". */
   name: string;
+  pop: boolean;
   value: number | null;
   options: number[];
   describe: (value: number) => string;
@@ -87,7 +95,7 @@ function LimitChip({
         aria-expanded={Boolean(anchor)}
         aria-label={value === null ? `${name}: ${anyLabel}` : `${name}: ${describe(value)}`}
         onClick={(event) => setAnchor(event.currentTarget)}
-        sx={{ ...chipSx(value !== null), pr: 1 }}
+        sx={{ ...chipSx(value !== null, pop), pr: 1 }}
       >
         {value === null ? name : describe(value)}
         <KeyboardArrowDownIcon sx={{ fontSize: 18, opacity: 0.7 }} />
@@ -133,6 +141,13 @@ export default function FilterBar({
   /** Whether we already know where the person is; a distance limit asks if not. */
   locationKnown: boolean;
 }) {
+  // Filters that were already on when the page opened shouldn't bounce.
+  const [used, setUsed] = useState(false);
+  const change = (patch: Partial<Search>) => {
+    setUsed(true);
+    onChange(patch);
+  };
+
   return (
     <Box
       role="group"
@@ -149,7 +164,7 @@ export default function FilterBar({
         "&::-webkit-scrollbar": { display: "none" },
       }}
     >
-      <ToggleChip active={search.favorites} onToggle={() => onChange({ favorites: !search.favorites })}>
+      <ToggleChip active={search.favorites} pop={used} onToggle={() => change({ favorites: !search.favorites })}>
         {search.favorites ? (
           <FavoriteIcon sx={{ fontSize: 16, color: "#D6336C" }} />
         ) : (
@@ -164,7 +179,8 @@ export default function FilterBar({
         describe={describePrice}
         anyLabel="Any price"
         note="A price limit hides times with no listed price."
-        onChange={(maxPrice) => onChange({ maxPrice })}
+        pop={used}
+        onChange={(maxPrice) => change({ maxPrice })}
       />
       <LimitChip
         name="Distance"
@@ -172,17 +188,27 @@ export default function FilterBar({
         options={DISTANCE_OPTIONS}
         describe={describeDistance}
         anyLabel="Any distance"
+        pop={used}
         onChange={(within) => {
           // Choosing a distance is the moment to ask where the person is.
           if (within !== null && !locationKnown) requestLocation();
-          onChange({ within });
+          change({ within });
         }}
       />
-      <ToggleChip active={search.range} onToggle={() => onChange({ range: !search.range })}>
+      <ToggleChip active={search.range} pop={used} onToggle={() => change({ range: !search.range })}>
         Driving range
       </ToggleChip>
       {hasFilters(search) && (
-        <Button size="small" color="inherit" onClick={() => onChange(NO_FILTERS)} sx={{ flexShrink: 0, color: "text.secondary" }}>
+        <Button
+          size="small"
+          color="inherit"
+          onClick={() => change(NO_FILTERS)}
+          sx={{
+            flexShrink: 0,
+            color: "text.secondary",
+            animation: used ? "rf-slide-in 220ms var(--rf-ease-out) both" : undefined,
+          }}
+        >
           Clear
         </Button>
       )}

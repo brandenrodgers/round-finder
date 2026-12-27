@@ -3,6 +3,7 @@ import { DM_Serif_Display, Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import ThemeRegistry from "@/components/ThemeRegistry";
 import { tokens } from "@/lib/theme";
+import "./motion.css";
 
 const display = DM_Serif_Display({
   weight: "400",

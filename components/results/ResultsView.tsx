@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewTransition } from "react";
 import dynamic from "next/dynamic";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -10,7 +11,9 @@ import NearMeOutlinedIcon from "@mui/icons-material/NearMeOutlined";
 import SportsGolfIcon from "@mui/icons-material/SportsGolf";
 import { useClock } from "@/hooks/useClock";
 import { requestLocation } from "@/hooks/useLocation";
+import AnimatedNumber from "@/components/motion/AnimatedNumber";
 import { formatWeekdayAndDay, plural } from "@/lib/format";
+import { cardEnterClass } from "@/lib/motion";
 import type { Now } from "@/lib/results";
 import { EARLIEST_HOUR, LATEST_HOUR, NO_FILTERS, hasFilters } from "@/lib/search";
 import CourseCard from "./CourseCard";
@@ -24,6 +27,16 @@ const CourseMapView = dynamic(() => import("./CourseMapView"), {
   ssr: false,
   loading: () => <Skeleton variant="rounded" height={420} sx={{ borderRadius: 3.5 }} />,
 });
+
+/** Read by screen readers, not shown. */
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as const;
 
 const gridSx = {
   display: "grid",
@@ -41,11 +54,22 @@ export function PageBody({ children }: { children: React.ReactNode }) {
 
 function CardSkeletons({ count = 6 }: { count?: number }) {
   return (
-    <Box sx={gridSx} aria-hidden>
-      {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} variant="rounded" height={300} sx={{ borderRadius: 3.5 }} />
-      ))}
-    </Box>
+    <ViewTransition exit="rf-fade" default="none">
+      <Box sx={gridSx} aria-hidden>
+        {Array.from({ length: count }, (_, i) => (
+          <Skeleton key={i} variant="rounded" height={300} sx={{ borderRadius: 3.5 }} />
+        ))}
+      </Box>
+    </ViewTransition>
+  );
+}
+
+/** "184 tee times", with a number that counts to its new value. */
+function Count({ value, noun }: { value: number; noun: string }) {
+  return (
+    <>
+      <AnimatedNumber value={value} /> {value === 1 ? noun : `${noun}s`}
+    </>
   );
 }
 
@@ -137,6 +161,8 @@ function Results({ now }: { now: Now }) {
   return (
     <>
       <ResultsToolbar today={today} search={search} onChange={update} />
+      {/* Fades the page out and in when moving to or from a course. */}
+      <ViewTransition enter="rf-swap" exit="rf-swap" default="none">
       <PageBody>
         <Box sx={{ mb: 2.5 }}>
           <Typography variant="h1" aria-live="polite" sx={{ fontSize: { xs: "1.75rem", sm: "2.25rem" }, lineHeight: 1.15, mb: 1.5 }}>
@@ -148,7 +174,14 @@ function Results({ now }: { now: Now }) {
               "No tee times found"
             ) : (
               <>
-                {plural(results.totalTeeTimes, "tee time")} at {plural(courses.length, "course")}
+                {/* The counting digits are decoration; this is the text that gets announced. */}
+                <Box component="span" sx={visuallyHidden}>
+                  {plural(results.totalTeeTimes, "tee time")} at {plural(courses.length, "course")}
+                </Box>
+                <span aria-hidden>
+                  <Count value={results.totalTeeTimes} noun="tee time" /> at{" "}
+                  <Count value={courses.length} noun="course" />
+                </span>
               </>
             )}
           </Typography>
@@ -230,12 +263,16 @@ function Results({ now }: { now: Now }) {
           />
         ) : (
           <Box sx={gridSx}>
-            {courses.map((result) => (
-              <CourseCard
+            {courses.map((result, index) => (
+              <ViewTransition
                 key={result.course.id}
-                result={result}
-                href={hrefFor(`/tee-times/${result.course.id}`)}
-              />
+                enter={cardEnterClass(index)}
+                exit="rf-card-out"
+                update="rf-card"
+                default="none"
+              >
+                <CourseCard result={result} href={hrefFor(`/tee-times/${result.course.id}`)} />
+              </ViewTransition>
             ))}
             {stillLoading && <Skeleton variant="rounded" height={300} sx={{ borderRadius: 3.5 }} />}
           </Box>
@@ -250,6 +287,7 @@ function Results({ now }: { now: Now }) {
           />
         )}
       </PageBody>
+      </ViewTransition>
     </>
   );
 }

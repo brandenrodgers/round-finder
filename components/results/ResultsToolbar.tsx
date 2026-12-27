@@ -20,6 +20,7 @@ import type { SearchDraft } from "@/components/search/SearchFields";
 import { requestLocation } from "@/hooks/useLocation";
 import { describeSearch, formatDates, formatTimeWindow } from "@/lib/format";
 import { SORT_OPTIONS } from "@/lib/search";
+import { TOOLBAR_TRANSITION_NAME } from "@/lib/motion";
 import type { Search } from "@/lib/search";
 
 function EditSearchDialog({
@@ -167,6 +168,7 @@ export default function ResultsToolbar({
         position: "sticky",
         top: 0,
         zIndex: 1100,
+        viewTransitionName: TOOLBAR_TRANSITION_NAME,
         bgcolor: "rgba(246, 243, 236, 0.92)",
         backdropFilter: "blur(10px)",
         borderBottom: 1,
