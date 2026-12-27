@@ -1,99 +1,37 @@
-import { NextRequest, NextResponse } from "next/server";
-import { Handler, ManualHandler, Course, Courses } from "@/lib/types";
-import courseHandlers, { manualCourseHandlers } from "@/lib/courseHandlers";
-import { cache } from "@/lib/cache";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import {
+  FRESH_SECONDS,
+  PARTIAL_SECONDS,
+  getTeeTimes,
+  isSearchableDate,
+} from "@/lib/teeTimesService";
 
-const fetchTeeTimesForCourse = async (
-  handler: Handler,
-  date: string
-): Promise<Course> => {
-  try {
-    const resp = await handler.fetchTeeTimes(handler.formatParams({ date }));
-    const formattedResponse = handler.formatResponse(resp);
-    if (handler.id === "butternutFarm") {
-      console.log(`[butternutFarm] formatted tee times count: ${formattedResponse.length}`, formattedResponse[0]);
-    }
-    return {
-      type: "live",
-      courseId: handler.id,
-      courseName: handler.name,
-      bookLink: handler.bookLink,
-      courseImage: handler.image,
-      rank: handler.rank,
-      coordinates: handler.coordinates,
-      location: handler.location,
-      nineHoleOnly: handler.nineHoleOnly,
-      hasRange: handler.hasRange,
-      teeTimes: formattedResponse,
-    };
-  } catch (e: any) {
-    console.error(e);
-    return {
-      type: "live",
-      courseId: handler.id,
-      courseName: handler.name,
-      bookLink: handler.bookLink,
-      courseImage: handler.image,
-      rank: handler.rank,
-      coordinates: handler.coordinates,
-      location: handler.location,
-      nineHoleOnly: handler.nineHoleOnly,
-      hasRange: handler.hasRange,
-      error: `Failed to fetch tee times for ${handler.name}`,
-    };
-  }
-};
+// Every booking site has an 8s timeout, so this is comfortably enough.
+export const maxDuration = 20;
 
-const buildManualCourse = (handler: ManualHandler): Course => ({
-  type: "manual",
-  courseId: handler.id,
-  courseName: handler.name,
-  bookLink: handler.bookLink,
-  courseImage: handler.image,
-  rank: handler.rank,
-  coordinates: handler.coordinates,
-  location: handler.location,
-  nineHoleOnly: handler.nineHoleOnly,
-  hasRange: handler.hasRange,
-});
-
+/**
+ * GET /api/tee-times?date=YYYY-MM-DD
+ *
+ * Tee times at every course for one day. Responses are cached at the CDN, so
+ * most searches never reach the booking sites.
+ */
 export async function GET(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date");
 
-  if (!date) {
-    return NextResponse.json({ error: "date is required" }, { status: 400 });
+  if (!isSearchableDate(date)) {
+    return NextResponse.json(
+      { error: "date must be YYYY-MM-DD, from today up to 30 days ahead" },
+      { status: 400 }
+    );
   }
 
-  const cachedCourses = cache.get(date);
-  if (cachedCourses) {
-    return NextResponse.json(cachedCourses);
-  }
+  const { response, complete } = await getTeeTimes(date);
+  const maxAge = complete ? FRESH_SECONDS : PARTIAL_SECONDS;
 
-  const courseIds = Object.keys(courseHandlers) as Array<
-    keyof typeof courseHandlers
-  >;
-
-  const teeTimesByCourse: Array<Course> = await Promise.all<Course>(
-    courseIds.map((courseId) =>
-      fetchTeeTimesForCourse(courseHandlers[courseId] as Handler, date)
-    )
-  );
-
-  const response = teeTimesByCourse.reduce((acc, course) => {
-    acc[course.courseId] = course;
-    return acc;
-  }, {} as Courses);
-
-  // Add manual courses (no fetch needed — just metadata)
-  const manualIds = Object.keys(manualCourseHandlers) as Array<
-    keyof typeof manualCourseHandlers
-  >;
-  manualIds.forEach((id) => {
-    const handler = manualCourseHandlers[id] as ManualHandler;
-    response[handler.id] = buildManualCourse(handler);
+  return NextResponse.json(response, {
+    headers: {
+      "Cache-Control": `public, max-age=0, s-maxage=${maxAge}, stale-while-revalidate=${maxAge}`,
+    },
   });
-
-  cache.put(date, response);
-
-  return NextResponse.json(response);
 }

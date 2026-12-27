@@ -1,0 +1,43 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { parseSearch, serializeSearch, toPreferences } from "@/lib/search";
+import type { Search } from "@/lib/search";
+import { preferencesStore } from "./preferences";
+
+/**
+ * The current search, read from the URL. The URL is the single source of
+ * truth, which is what makes results refreshable, bookmarkable and shareable.
+ */
+export const useSearch = (today: string) => {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const preferences = preferencesStore.useValue();
+  const query = params.toString();
+
+  const search = useMemo(
+    () => parseSearch(new URLSearchParams(query), preferences, today),
+    [query, preferences, today]
+  );
+
+  /** Change part of the search in place and remember it for next time. */
+  const update = useCallback(
+    (patch: Partial<Search>) => {
+      const next = { ...search, ...patch };
+      if (next.day && (next.dates.length < 2 || !next.dates.includes(next.day))) next.day = null;
+      preferencesStore.write(toPreferences(next));
+      router.replace(`${pathname}?${serializeSearch(next)}`, { scroll: false });
+    },
+    [search, pathname, router]
+  );
+
+  /** A link to another results page that carries the current search along. */
+  const hrefFor = useCallback(
+    (path: string, patch: Partial<Search> = {}) => `${path}?${serializeSearch({ ...search, ...patch })}`,
+    [search]
+  );
+
+  return { search, update, hrefFor };
+};

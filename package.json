@@ -1,43 +1,45 @@
 {
   "name": "round-finder",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "description": "The Round Finder facilitates searching for local tee times",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test \"lib/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
-  "keywords": [],
   "author": "branden-rodgers",
   "license": "ISC",
-  "devDependencies": {
-    "@types/node": "^20.11.30",
-    "@types/react": "^18.2.73",
-    "@types/react-dom": "^18.2.22",
-    "@types/timed-cache": "^2.0.3",
-    "typescript": "^5.4.3"
+  "engines": {
+    "node": ">=22.18"
   },
   "dependencies": {
-    "@emotion/cache": "^11.11.0",
-    "@emotion/react": "^11.11.4",
-    "@emotion/styled": "^11.11.0",
-    "@fontsource/roboto": "^5.0.12",
-    "@mui/icons-material": "^5.15.14",
-    "@mui/material": "^5.15.14",
-    "@mui/material-nextjs": "^5.15.14",
-    "@mui/x-date-pickers": "^7.1.0",
-    "@reduxjs/toolkit": "^2.2.2",
-    "@types/leaflet": "^1.9.21",
+    "@emotion/cache": "^11.14.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@mui/material-nextjs": "^9.6.0",
     "@vercel/analytics": "^2.0.1",
-    "axios": "^1.6.8",
-    "dayjs": "^1.11.10",
+    "axios": "^1.23.0",
     "leaflet": "^1.9.4",
-    "next": "^14.2.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-leaflet": "^4.2.1",
-    "react-redux": "^9.1.0",
-    "reselect": "^5.1.0",
-    "timed-cache": "^1.1.5"
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5.9.3"
   }
 }

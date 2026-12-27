@@ -1,37 +1,37 @@
-import blackSwan from "./blackSwan";
-import braintreeMunicipal from "./braintreeMunicipal";
-import brookline from "./brookline";
-import butternutFarm from "./butternutFarm";
-import cedarGlen from "./cedarGlen";
-import chelmsford from "./chelmsford";
-import campbellsScottishHighlands from "./campbellsScottishHighlands";
-import crystalLake from "./crystalLake";
-import farCorner from "./farCorner";
-import hickoryHill from "./hickoryHill";
-import maynard from "./maynard";
-import merrimackValley from "./merrimackValley";
-import mountHood from "./mountHood";
-import newtonCommonwealth from "./newtonCommonwealth";
-import norwood from "./norwood";
-import pineValley from "./pineValley";
-import ponkapoag from "./ponkapoag";
-import presidents from "./presidents";
-import quailRidge from "./quailRidge";
-import rockland from "./rockland";
-import sagamoreSpring from "./sagamoreSpring";
-import unicorn from "./unicorn";
-import windham from "./windham";
+import blackSwan from "./blackSwan.ts";
+import braintreeMunicipal from "./braintreeMunicipal.ts";
+import brookline from "./brookline.ts";
+import butternutFarm from "./butternutFarm.ts";
+import cedarGlen from "./cedarGlen.ts";
+import chelmsford from "./chelmsford.ts";
+import campbellsScottishHighlands from "./campbellsScottishHighlands.ts";
+import crystalLake from "./crystalLake.ts";
+import farCorner from "./farCorner.ts";
+import hickoryHill from "./hickoryHill.ts";
+import maynard from "./maynard.ts";
+import merrimackValley from "./merrimackValley.ts";
+import mountHood from "./mountHood.ts";
+import newtonCommonwealth from "./newtonCommonwealth.ts";
+import norwood from "./norwood.ts";
+import pineValley from "./pineValley.ts";
+import ponkapoag from "./ponkapoag.ts";
+import presidents from "./presidents.ts";
+import quailRidge from "./quailRidge.ts";
+import rockland from "./rockland.ts";
+import sagamoreSpring from "./sagamoreSpring.ts";
+import unicorn from "./unicorn.ts";
+import windham from "./windham.ts";
 
-import butterBrook from "./butterBrook";
-import fourOaks from "./fourOaks";
-import freshPond from "./freshPond";
-import gannon from "./gannon";
-import georgeWright from "./georgeWright";
-import meadowAtPeabody from "./meadowAtPeabody";
-import patriot from "./patriot";
-import graniteFields from "./graniteFields";
-import redTail from "./redTail";
-import williamJDevine from "./williamJDevine";
+import butterBrook from "./butterBrook.ts";
+import fourOaks from "./fourOaks.ts";
+import freshPond from "./freshPond.ts";
+import gannon from "./gannon.ts";
+import georgeWright from "./georgeWright.ts";
+import meadowAtPeabody from "./meadowAtPeabody.ts";
+import patriot from "./patriot.ts";
+import graniteFields from "./graniteFields.ts";
+import redTail from "./redTail.ts";
+import williamJDevine from "./williamJDevine.ts";
 
 const courseHandlers = {
   blackSwan,
@@ -54,7 +54,6 @@ const courseHandlers = {
   presidents,
   quailRidge,
   rockland,
-  sagamoreSpring,
   unicorn,
   windham,
 };
@@ -69,6 +68,7 @@ export const manualCourseHandlers = {
   patriot,
   graniteFields,
   redTail,
+  sagamoreSpring,
   williamJDevine,
 };
 

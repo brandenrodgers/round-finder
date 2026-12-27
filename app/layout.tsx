@@ -1,51 +1,41 @@
-import type { Metadata } from "next";
-import { DM_Serif_Display } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { DM_Serif_Display, Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
-import StoreProvider from "@/components/StoreProvider";
 import ThemeRegistry from "@/components/ThemeRegistry";
-import PageTransition from "@/components/PageTransition";
+import { tokens } from "@/lib/theme";
 
-import "@fontsource/roboto/300.css";
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
-
-const dmSerifDisplay = DM_Serif_Display({
+const display = DM_Serif_Display({
   weight: "400",
   subsets: ["latin"],
   variable: "--font-display",
 });
 
+const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
+
+const description =
+  "Search tee times at public golf courses around Boston in one place, then book directly with the course.";
+
 export const metadata: Metadata = {
-  title: "Round Finder",
-  description: "Find golf tee times in the Boston area",
+  metadataBase: new URL("https://round-finder.com"),
+  title: { default: "Round Finder", template: "%s · Round Finder" },
+  description,
   openGraph: {
     title: "Round Finder",
-    description: "Find golf tee times in the Boston area",
+    description,
     url: "https://round-finder.com",
     siteName: "Round Finder",
     type: "website",
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "Round Finder",
-    description: "Find golf tee times in the Boston area",
-  },
+  twitter: { card: "summary_large_image", title: "Round Finder", description },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = { themeColor: tokens.paper };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={dmSerifDisplay.variable}>
+    <html lang="en" className={`${display.variable} ${sans.variable}`}>
       <body>
-        <StoreProvider>
-          <ThemeRegistry>
-              <PageTransition>{children}</PageTransition>
-            </ThemeRegistry>
-        </StoreProvider>
+        <ThemeRegistry>{children}</ThemeRegistry>
         <Analytics />
       </body>
     </html>

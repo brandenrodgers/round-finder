@@ -1,4 +1,4 @@
-import { makeForeupsoftwareHandler } from "../foreupsoftwareApi";
+import { makeForeupsoftwareHandler } from "../foreupsoftwareApi.ts";
 
 const ID = "farCorner";
 const NAME = "Far Corner Golf";

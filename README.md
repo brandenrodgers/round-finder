@@ -1,92 +1,130 @@
 # Round Finder
 
-A Next.js app for searching golf tee times across ~15 courses in the Massachusetts area. It aggregates availability from two public booking platforms — **PHX/TeeItUp** and **Foreup Software** — by calling their unauthenticated APIs directly, then presents results with filtering and sorting.
+Search tee times at public golf courses around Boston in one place, then book directly with the course. Live at [round-finder.com](https://round-finder.com).
+
+The app reads availability from the booking platforms the courses already use, normalizes it, and shows it with prices, weather, distance, and a map. There is no database, no accounts, and nothing to operate: the only state is the URL and the visitor's own browser storage.
 
 ## How it works
 
-The user picks a date, hole count, number of players, and time range on the home page. On submit, the app hits `/api/tee-times`, which fans out requests to all configured courses in parallel, normalizes the responses into a shared `TeeTime` format, and returns them. Results are cached for 5 minutes per date. The client then lets the user filter and sort course cards, and click through to book on the course's own site.
+1. The home page collects a search: one or more days (up to 5 of the next 14), 9 or 18 holes, group size, and a tee-off time window.
+2. The search lives in the URL (`/tee-times?dates=2026-04-18,2026-04-19&holes=18&players=2&from=7&to=11`), so results can be refreshed, bookmarked, and shared.
+3. The results page calls `/api/tee-times?date=YYYY-MM-DD` once per day. That route asks every live course in parallel, with an 8-second timeout per course, and returns normalized tee times. Days load independently and appear as they arrive.
+4. Filtering, sorting, and grouping happen in the browser (`lib/results.ts`), so changing the filters doesn't refetch.
+5. Clicking a tee time opens the course's own booking site.
 
-## Course ranking
+### Caching
 
-Each course has a `rank` field (integer 1–10) that expresses subjective quality — **higher is better** (10 = best). Rank drives two sort modes:
+`/api/tee-times` responses are cached at the CDN for 5 minutes (`s-maxage`), so most searches never touch the booking sites. If any course fails, the response is cached for only 60 seconds so it is retried soon. A small in-memory cache in `lib/teeTimesService.ts` covers local development and collapses concurrent identical requests.
 
-- **Quality** — sorts courses by rank descending (best first).
-- **For Me** (default) — sorts by rank descending as the primary key, then by distance from the user's location as a tiebreaker.
+The API only accepts real dates from today to 30 days out, which bounds both the cache and the load a caller can put on the booking sites.
 
-Set rank when adding a course. There's no enforced scale, but the convention in this repo is roughly:
+### Time zones
 
-| Rank | Meaning |
-|------|---------|
-| 9–10 | Destination-worthy, well-maintained |
-| 5–8  | Solid everyday course |
-| 3–4  | Fine but unremarkable |
-| 1–2  | Last resort |
+All dates and times are course-local (`America/New_York`), regardless of where the server or the browser is. Booking platforms disagree on format (TeeItUp sends UTC instants, ForeUp sends local wall-clock strings); `parseClockTime` in `lib/dates.ts` handles both without depending on the machine's time zone.
 
-## Adding a new course
+### What is remembered
 
-Every course is a small handler file in `lib/courseHandlers/`. Two factory functions cover the supported booking platforms:
+Stored in the visitor's `localStorage`, never on a server:
 
-**PHX/TeeItUp** (`lib/phxApi.ts`):
+- `round-finder:preferences`: last holes, players, time window, range filter, and sort
+- `round-finder:favorites`: favorited course ids (favorites sort first under "Recommended")
+
+Location is only requested when the visitor asks for it ("Use my location" or the Nearest sort), or silently if they have already granted it.
+
+## Courses
+
+Every course is one small file in `lib/courseHandlers/`, registered in `lib/courseHandlers/index.ts`.
+
+| Platform | Factory | Prices | Notes |
+|---|---|---|---|
+| TeeItUp / PHX (`*.book.teeitup.golf`) | `makePHXHandler` | Yes, as a range across rates | Fees arrive in cents; times in UTC |
+| ForeUp (`foreupsoftware.com`) | `makeForeupsoftwareHandler` | Yes | Separate 9- and 18-hole fees and spots |
+| Chronogolf (`chronogolf.com`) | `makeChronogolfHandler` | 18 holes only | Doesn't report open spots |
+| Anything else | `makeManualHandler` | No | Listed under "More courses nearby" with a link out |
+
+Courses on **CPS Golf** (`*.cps.golf`) and **Tenfore** are link-only: both sites reject requests that don't come from their own web apps, and working around that isn't something this project does.
+
+### Adding a course
+
 ```ts
 // lib/courseHandlers/myCourse.ts
-import { makePHXHandler } from "../phxApi";
+import { makePHXHandler } from "../phxApi.ts";
 
 export default makePHXHandler({
   id: "myCourse",
   name: "My Golf Course",
   image: "https://...",
-  rank: 5,           // 1–10, lower = higher quality
+  rank: 6,
+  coordinates: { lat: 42.36, lng: -71.06 },
+  location: "Boston, MA",
+  hasRange: true,        // optional
+  nineHoleOnly: false,   // optional
   facilityId: 12345,
   facilityAlias: "my-golf-course",
 });
 ```
 
-**Foreup Software** (`lib/foreupsoftwareApi.ts`):
-```ts
-// lib/courseHandlers/myCourse.ts
-import { makeForeupsoftwareHandler } from "../foreupsoftwareApi";
+Then import it in `lib/courseHandlers/index.ts` and add it to `courseHandlers` (live) or `manualCourseHandlers` (link-only). Run `npm test`: it checks that every course has a unique id, valid links, and coordinates.
 
-export default makeForeupsoftwareHandler({
-  id: "myCourse",
-  name: "My Golf Course",
-  image: "https://...",
-  rank: 5,
-  bookingClass: 12345,
-  bookingId: 67890,
-  scheduleId: 11111,
-});
-```
+To find a course's ids, open its booking site and watch the network tab for calls to `phx-api-be-east-1b.kenna.io` (facility id and the `X-Be-Alias` header) or `foreupsoftware.com` (`booking_class`, `schedule_id`, and the booking id in the page URL).
 
-Then register it in `lib/courseHandlers/index.ts`. That's it — the API route picks it up automatically.
+There is also a Claude Code skill for this: `/add-course <course name> <booking link>`.
 
-To find the IDs, open the course's booking site and watch the network tab for API calls to `phx-api-be-east-1b.kenna.io` or `foreupsoftware.com`.
+### Rank
 
-For courses on neither platform, add them to `ADDITIONAL_COURSES` in `lib/constants.ts` and they'll appear in the manual-link accordion.
+`rank` is a subjective 1–10 quality score; **higher is better**. It shows as a badge and drives two sorts: "Top rated", and "Recommended" (favorites first, then rank, then distance).
 
-## Running locally
+| Rank | Badge |
+|---|---|
+| 9–10 | Top pick |
+| 7–8 | Great |
+| 5–6 | Good |
+| 3–4 | Fair |
+| 1–2 | Avoid |
+
+## Development
+
+Requires Node 22.18 or newer.
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000
+npm run dev        # http://localhost:3000
 ```
+
+| Command | What it does |
+|---|---|
+| `npm run check` | Typecheck, lint, and test. Run this before pushing. |
+| `npm test` | Unit tests, on Node's built-in test runner (no test dependencies) |
+| `npm run lint` | ESLint with the Next.js rules |
+| `npm run typecheck` | `next typegen` then `tsc` |
+| `npm run build` | Production build |
+
+CI (`.github/workflows/ci.yml`) runs all of the above on pull requests and on `main`.
+
+One convention to know: **imports inside `lib/` use explicit `.ts` extensions and `import type` for types**. Node's test runner executes those files directly, and it needs both. `tsc` enforces the `import type` half (`verbatimModuleSyntax`).
 
 ## Project structure
 
 ```
 app/
-  api/tee-times/route.ts   # API route — fetches & caches all courses
-  page.tsx                 # Home / search form
-  tee-times/
-    layout.tsx             # Wraps course pages with header/footer
-    page.tsx               # Course listings
-    [courseId]/page.tsx    # Tee times for a specific course
-components/                # React client components
+  page.tsx                    Home: search form
+  tee-times/page.tsx          Results: course list or map
+  tee-times/[courseId]/       One course's tee times, grouped by day
+  share/page.tsx              Landing page for a shared tee time
+  courses/page.tsx            Every supported course
+  api/tee-times/route.ts      Tee times for one date, CDN-cached
+  api/weather/route.ts        Forecasts from Open-Meteo
+components/
+  search/                     Day picker and the other search controls
+  results/                    Results list, map, course page, tee time tiles
+hooks/                        URL search state, localStorage, location, data fetching
 lib/
-  courseHandlers/          # One file per course
-  phxApi.ts                # PHX handler factory
-  foreupsoftwareApi.ts     # Foreup handler factory
-  cache.ts                 # 5-min in-memory cache
-  types.ts                 # Shared TypeScript types
-  constants.ts             # Sort values, additional courses
-store/                     # Redux slices, selectors, hooks
+  courseHandlers/             One file per course
+  phxApi.ts, foreupsoftwareApi.ts, chronogolfApi.ts, manualApi.ts
+                              Platform adapters: fetch + normalize
+  teeTimesService.ts          Fans out to every course, with caching
+  dates.ts                    Course-local dates and times
+  search.ts                   Search <-> URL, preferences, limits
+  results.ts                  Filtering, merging days, sorting
+  *.test.ts                   Unit tests
 ```

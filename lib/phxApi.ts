@@ -1,112 +1,84 @@
-import axios from "axios";
-import {
-  getDateParts,
-  padDatePart,
-  getHoursFromDate,
-  getMinutesFromDate,
-} from "./time";
-import { PHXTeeTimeRate, PHXTeeTimeResponse, TeeTime, GenericFetchParams, Course } from "./types";
+import { http } from "./http.ts";
+import { parseClockTime } from "./dates.ts";
+import type { CourseOptions, Holes, LiveHandler, TeeTime } from "./types.ts";
 
-type FetchParams = {
-  date: string;
+// PHX / TeeItUp response (only the fields we read)
+export type PHXRate = {
+  holes: number;
+  /** Fees are integer cents. A rate carries a walking fee, a cart fee, or both. */
+  greenFeeWalking?: number;
+  greenFeeCart?: number;
 };
 
-const makeFetchTeeTimes =
-  (facilityId: number, facilityAlias: string) =>
-  async (params: { date: string }): Promise<PHXTeeTimeResponse> => {
-    const { data } = await axios.get(
-      `https://phx-api-be-east-1b.kenna.io/v2/tee-times?facilityIds=${facilityId}`,
-      {
-        headers: { "X-Be-Alias": facilityAlias },
-        params,
-      }
-    );
-    if (facilityAlias === "butternut-farm-golf-club") {
-      console.log(`[butternut] curl -H "X-Be-Alias: ${facilityAlias}" "https://phx-api-be-east-1b.kenna.io/v2/tee-times?facilityIds=${facilityId}&date=${params.date}"`);
-    }
-    return data;
-  };
-
-const formatParams = (params: GenericFetchParams): FetchParams => {
-  const { year, month, day } = getDateParts(params.date);
-  return {
-    date: `${year}-${padDatePart(month)}-${padDatePart(day)}`,
-  };
+export type PHXTeeTime = {
+  /** UTC instant, e.g. "2026-04-18T11:30:00.000Z" */
+  teetime: string;
+  backNine: boolean;
+  rates: PHXRate[];
+  maxPlayers: number;
 };
 
-const getHoles = (rates: Array<PHXTeeTimeRate>): Array<TeeTime["holes"]> => {
-  const result = [] as Array<TeeTime["holes"]>;
+export type PHXResponse = Array<{ teetimes?: PHXTeeTime[] }>;
 
-  rates.forEach((rate: PHXTeeTimeRate) => {
-    if (rate.holes === 9 && !result.includes(9)) {
-      result.push(9);
-    } else if (rate.holes === 18 && !result.includes(18)) {
-      result.push(18);
-    }
+/**
+ * A slot usually lists several rates for the same round (resident, senior, …),
+ * so report the range. Walking rates are preferred; riding rates are only used
+ * when a slot has no walking rate, since they bundle the cart.
+ */
+const feeRange = (
+  rates: PHXRate[],
+  holes: Holes
+): Pick<TeeTime, "price" | "priceMax"> => {
+  const forHoles = rates.filter((rate) => rate.holes === holes);
+  const valid = (fee: unknown): fee is number => typeof fee === "number" && fee > 0;
+  const walking = forHoles.map((rate) => rate.greenFeeWalking).filter(valid);
+  const fees = walking.length ? walking : forHoles.map((rate) => rate.greenFeeCart).filter(valid);
+  if (!fees.length) return {};
+  const min = Math.min(...fees) / 100;
+  const max = Math.max(...fees) / 100;
+  return max > min ? { price: min, priceMax: max } : { price: min };
+};
+
+export const formatPHXResponse = (resp: PHXResponse, date: string): TeeTime[] => {
+  const result: TeeTime[] = [];
+  const teeTimes = Array.isArray(resp) ? resp[0]?.teetimes ?? [] : [];
+
+  teeTimes.forEach((teeTime) => {
+    const time = parseClockTime(teeTime.teetime);
+    if (!time) return;
+    const rates = teeTime.rates ?? [];
+    ([9, 18] as const).forEach((holes) => {
+      if (!rates.some((rate) => rate.holes === holes)) return;
+      result.push({
+        date,
+        time,
+        holes,
+        availablePlayers: teeTime.maxPlayers,
+        startSide: teeTime.backNine ? "back" : "front",
+        ...feeRange(rates, holes),
+      });
+    });
   });
 
   return result;
 };
 
-const makeFormatResponse =
-  (courseId: string, courseName: string) =>
-  (resp: PHXTeeTimeResponse): Array<TeeTime> => {
-    const result = [] as Array<TeeTime>;
-    if (resp && resp[0] && resp[0].teetimes) {
-      resp[0].teetimes.forEach((teeTime) => {
-        const holes = getHoles(teeTime.rates);
-        holes.forEach((hole) => {
-          result.push({
-            courseId,
-            courseName,
-            availablePlayers: teeTime.maxPlayers,
-            time: {
-              hours: getHoursFromDate(teeTime.teetime),
-              minutes: getMinutesFromDate(teeTime.teetime),
-            },
-            startSide: teeTime.backNine ? "back" : "front",
-            holes: hole,
-          });
-        });
-      });
-    }
-    return result;
-  };
-
 export const makePHXHandler = ({
   facilityAlias,
   facilityId,
-  id,
-  image,
-  name,
-  rank,
-  coordinates,
-  location,
-  nineHoleOnly,
-  hasRange,
-}: {
-  facilityAlias: string;
-  facilityId: number;
-  id: string;
-  image: string;
-  name: string;
-  rank: Course["rank"];
-  coordinates?: { lat: number; lng: number };
-  location?: string;
-  nineHoleOnly?: boolean;
-  hasRange?: boolean;
-}) => ({
-  type: "live" as const,
+  ...course
+}: CourseOptions & { facilityAlias: string; facilityId: number }): LiveHandler => ({
+  ...course,
+  type: "live",
   bookLink: `https://${facilityAlias}.book.teeitup.golf/?course=${facilityId}`,
-  fetchTeeTimes: makeFetchTeeTimes(facilityId, facilityAlias),
-  formatParams,
-  formatResponse: makeFormatResponse(id, name),
-  id,
-  image,
-  name,
-  rank,
-  coordinates,
-  location,
-  nineHoleOnly,
-  hasRange,
+  fetchTeeTimes: async (date) => {
+    const { data } = await http.get<PHXResponse>(
+      "https://phx-api-be-east-1b.kenna.io/v2/tee-times",
+      {
+        headers: { "X-Be-Alias": facilityAlias },
+        params: { facilityIds: facilityId, date },
+      }
+    );
+    return formatPHXResponse(data, date);
+  },
 });

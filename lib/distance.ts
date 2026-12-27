@@ -1,4 +1,4 @@
-import { Coordinates } from "./types";
+import type { Coordinates } from "./types.ts";
 
 export function haversineDistance(a: Coordinates, b: Coordinates): number {
   const R = 3958.8; // miles

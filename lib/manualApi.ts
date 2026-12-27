@@ -1,34 +1,9 @@
-import { Course, ManualHandler } from "./types";
+import type { CourseOptions, ManualHandler } from "./types.ts";
 
-export const makeManualHandler = ({
-  id,
-  name,
-  bookLink,
-  image,
-  rank,
-  coordinates,
-  location,
-  nineHoleOnly,
-  hasRange,
-}: {
-  id: string;
-  name: string;
-  bookLink: string;
-  image: string;
-  rank: Course["rank"];
-  coordinates?: { lat: number; lng: number };
-  location?: string;
-  nineHoleOnly?: boolean;
-  hasRange?: boolean;
-}): ManualHandler => ({
-  type: "manual",
-  id,
-  name,
-  bookLink,
-  image,
-  rank,
-  coordinates,
-  location,
-  nineHoleOnly,
-  hasRange,
-});
+/**
+ * A course whose booking site we can't read. It is listed with a link out so
+ * people can check availability themselves.
+ */
+export const makeManualHandler = (
+  course: CourseOptions & { bookLink: string }
+): ManualHandler => ({ ...course, type: "manual" });

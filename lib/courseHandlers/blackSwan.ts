@@ -1,4 +1,4 @@
-import { makeChronogolfHandler } from "../chronogolfApi";
+import { makeChronogolfHandler } from "../chronogolfApi.ts";
 
 const ID = "blackSwan";
 const NAME = "Black Swan Country Club";

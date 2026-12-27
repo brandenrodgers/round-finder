@@ -1,5 +1,8 @@
-import CourseListingsView from "@/components/CourseListingsView";
+import type { Metadata } from "next";
+import ResultsView from "@/components/results/ResultsView";
 
-export default function TeeTimesPage() {
-  return <CourseListingsView />;
+export const metadata: Metadata = { title: "Tee times" };
+
+export default function Page() {
+  return <ResultsView />;
 }

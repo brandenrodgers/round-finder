@@ -67,7 +67,7 @@ Create a new file at:
 
 **For a MANUAL handler:**
 ```typescript
-import { makeManualHandler } from "../manualApi";
+import { makeManualHandler } from "../manualApi.ts";
 
 export default makeManualHandler({
   id: "{camelCaseId}",
@@ -82,7 +82,7 @@ export default makeManualHandler({
 
 **For a ForeUp LIVE handler:**
 ```typescript
-import { makeForeupsoftwareHandler } from "../foreupsoftwareApi";
+import { makeForeupsoftwareHandler } from "../foreupsoftwareApi.ts";
 
 const ID = "{camelCaseId}";
 const NAME = "{Full Course Name}";
@@ -108,7 +108,7 @@ export default makeForeupsoftwareHandler({
 
 **For a PHX/TeeItUp LIVE handler:**
 ```typescript
-import { makePHXHandler } from "../phxApi";
+import { makePHXHandler } from "../phxApi.ts";
 
 const ID = "{camelCaseId}";
 const NAME = "{Full Course Name}";
@@ -146,6 +146,12 @@ The existing file structure:
 - Lines 18–22: manual handler imports
 - Lines 24–41: `courseHandlers` object (live)
 - Lines 43–49: `manualCourseHandlers` object (manual)
+
+---
+
+Imports inside `lib/` must keep the explicit `.ts` extension (e.g. `"./myCourse.ts"`), because the tests run on Node's built-in runner, which needs it.
+
+After registering, run `npm test`. It checks every course has a unique id, valid links, and coordinates.
 
 ---
 

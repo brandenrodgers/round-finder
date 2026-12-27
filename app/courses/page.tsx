@@ -1,177 +1,97 @@
-"use client";
-
-import React from "react";
-import { useRouter } from "next/navigation";
+import type { Metadata } from "next";
 import Box from "@mui/material/Box";
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
-import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemText from "@mui/material/ListItemText";
-import Divider from "@mui/material/Divider";
-import Chip from "@mui/material/Chip";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import courseHandlers, { manualCourseHandlers } from "@/lib/courseHandlers";
+import SiteHeader from "@/components/SiteHeader";
+import { liveHandlers, manualHandlers } from "@/lib/courses";
+import type { CourseInfo } from "@/lib/types";
 
-const liveCourses = Object.values(courseHandlers).sort((a, b) =>
-  a.name.localeCompare(b.name)
-);
+export const metadata: Metadata = {
+  title: "Supported courses",
+  description: "Every golf course Round Finder searches or links to.",
+};
 
-const manualCourses = Object.values(manualCourseHandlers).sort((a, b) =>
-  a.name.localeCompare(b.name)
-);
+const byName = (a: CourseInfo, b: CourseInfo) => a.name.localeCompare(b.name);
+
+function CourseList({ courses }: { courses: CourseInfo[] }) {
+  return (
+    <Box
+      component="ul"
+      sx={{
+        listStyle: "none",
+        m: 0,
+        p: 0,
+        bgcolor: "background.paper",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 3.5,
+        overflow: "hidden",
+        "& > li + li": { borderTop: 1, borderColor: "divider" },
+      }}
+    >
+      {courses.map((course) => (
+        <Box component="li" key={course.id}>
+          <Box
+            component="a"
+            href={course.bookLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1.5,
+              px: 2,
+              py: 1.5,
+              textDecoration: "none",
+              color: "inherit",
+              "&:hover": { bgcolor: "rgba(20, 33, 27, 0.035)" },
+              "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: -2 },
+            }}
+          >
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 600, fontSize: "0.9375rem" }}>{course.name}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {[course.location, course.nineHoleOnly ? "9-hole course" : null, course.hasRange ? "Driving range" : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Typography>
+            </Box>
+            <OpenInNewIcon sx={{ fontSize: 16, color: "text.disabled" }} />
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
 
 export default function CoursesPage() {
-  const router = useRouter();
+  const live = [...liveHandlers].sort(byName);
+  const manual = [...manualHandlers].sort(byName);
 
   return (
     <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
-      <AppBar position="fixed" elevation={0}>
-        <Toolbar>
-          <IconButton
-            edge="start"
-            color="inherit"
-            aria-label="back"
-            onClick={() => router.push("/")}
-            sx={{ mr: 1 }}
-          >
-            <ArrowBackIcon />
-          </IconButton>
-          <Typography
-            variant="h6"
-            component="div"
-            sx={{ fontFamily: "var(--font-display), serif", fontWeight: 400 }}
-          >
-            Supported Courses
-          </Typography>
-        </Toolbar>
-      </AppBar>
-      <Toolbar />
-
-      <Box sx={{ maxWidth: 600, mx: "auto", px: 2, py: 3 }}>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          Round Finder checks tee time availability for these{" "}
-          {liveCourses.length} courses in real time. There are an additional{" "}
-          {manualCourses.length} courses you can check manually with convenient links.
+      <SiteHeader />
+      <Box component="main" sx={{ maxWidth: 680, mx: "auto", px: { xs: 2, sm: 3 }, pt: { xs: 3, sm: 5 }, pb: 10 }}>
+        <Typography variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.5rem" }, mb: 1 }}>
+          Supported courses
+        </Typography>
+        <Typography color="text.secondary" sx={{ mb: 4, maxWidth: 560 }}>
+          Round Finder checks live availability at {live.length} courses and links out to{" "}
+          {manual.length} more whose booking sites it can&apos;t read.
         </Typography>
 
-        <Typography
-          variant="overline"
-          color="text.disabled"
-          sx={{ letterSpacing: "0.1em", display: "block", mb: 0.5, px: 0.5 }}
-        >
-          Real-time tee times ({liveCourses.length})
+        <Typography component="h2" variant="h3" sx={{ fontSize: "1.375rem", mb: 1.5 }}>
+          Searched live
         </Typography>
-        <Box
-          sx={{
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 2,
-            overflow: "hidden",
-            mb: 4,
-          }}
-        >
-          <List disablePadding>
-            {liveCourses.map((course, i) => (
-              <React.Fragment key={course.id}>
-                {i > 0 && <Divider component="li" />}
-                <ListItem
-                  component="a"
-                  href={course.bookLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  sx={{
-                    textDecoration: "none",
-                    color: "inherit",
-                    "&:hover": { bgcolor: "action.hover" },
-                    py: 1.5,
-                  }}
-                >
-                  <ListItemText
-                    primary={course.name}
-                    secondary={course.location ?? null}
-                    primaryTypographyProps={{ fontWeight: 500 }}
-                    secondaryTypographyProps={{ variant: "body2" }}
-                  />
-                  {course.nineHoleOnly && (
-                    <Chip
-                      label="9 holes"
-                      size="small"
-                      variant="outlined"
-                      sx={{ ml: 1, flexShrink: 0, fontSize: "0.7rem" }}
-                    />
-                  )}
-                  <OpenInNewIcon
-                    sx={{ fontSize: 16, color: "text.disabled", ml: 1, flexShrink: 0 }}
-                  />
-                </ListItem>
-              </React.Fragment>
-            ))}
-          </List>
-        </Box>
+        <CourseList courses={live} />
 
-        <Typography
-          variant="overline"
-          color="text.disabled"
-          sx={{ letterSpacing: "0.1em", display: "block", mb: 0.5, px: 0.5 }}
-        >
-          Check availability yourself ({manualCourses.length})
+        <Typography component="h2" variant="h3" sx={{ fontSize: "1.375rem", mt: 5, mb: 0.5 }}>
+          Link only
         </Typography>
-        <Box
-          sx={{
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 2,
-            overflow: "hidden",
-            mb: 4,
-          }}
-        >
-          <List disablePadding>
-            {manualCourses.map((course, i) => (
-              <React.Fragment key={course.id}>
-                {i > 0 && <Divider component="li" />}
-                <ListItem
-                  component="a"
-                  href={course.bookLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  sx={{
-                    textDecoration: "none",
-                    color: "inherit",
-                    "&:hover": { bgcolor: "action.hover" },
-                    py: 1.5,
-                  }}
-                >
-                  <ListItemText
-                    primary={course.name}
-                    secondary={course.location ?? null}
-                    primaryTypographyProps={{ fontWeight: 500 }}
-                    secondaryTypographyProps={{ variant: "body2" }}
-                  />
-                  {course.nineHoleOnly && (
-                    <Chip
-                      label="9 holes"
-                      size="small"
-                      variant="outlined"
-                      sx={{ ml: 1, flexShrink: 0, fontSize: "0.7rem" }}
-                    />
-                  )}
-                  <Chip
-                    label="Manual"
-                    size="small"
-                    sx={{ ml: 1, flexShrink: 0, fontSize: "0.7rem" }}
-                  />
-                  <OpenInNewIcon
-                    sx={{ fontSize: 16, color: "text.disabled", ml: 0.5, flexShrink: 0 }}
-                  />
-                </ListItem>
-              </React.Fragment>
-            ))}
-          </List>
-        </Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          You&apos;ll need to check availability on each course&apos;s own site.
+        </Typography>
+        <CourseList courses={manual} />
       </Box>
     </Box>
   );

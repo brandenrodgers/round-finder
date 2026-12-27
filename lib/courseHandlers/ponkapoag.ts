@@ -1,4 +1,4 @@
-import { makePHXHandler } from "../phxApi";
+import { makePHXHandler } from "../phxApi.ts";
 
 const ID = "ponkapoag";
 const NAME = "Ponkapoag Golf Course";

@@ -1,4 +1,4 @@
-import { makeManualHandler } from "../manualApi";
+import { makeManualHandler } from "../manualApi.ts";
 
 export default makeManualHandler({
   id: "freshPond",

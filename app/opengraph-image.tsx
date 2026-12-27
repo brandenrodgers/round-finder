@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
+// Rendered per request, as before: the background is fetched from a third party,
+// and a build should not fail because that host is slow.
+export const dynamic = "force-dynamic";
 export const alt = "Round Finder";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -22,6 +24,7 @@ export default function OGImage() {
       >
         {/* Background image */}
         <img
+          alt=""
           src="https://i.imgur.com/qztJS54.jpg"
           style={{
             position: "absolute",

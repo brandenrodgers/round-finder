@@ -1,0 +1,90 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { CourseDay, TeeTimesResponse } from "@/lib/types";
+
+type DayState =
+  | { status: "ready"; courses: CourseDay[]; fetchedAt: number }
+  | { status: "error" };
+
+type TeeTimesContext = {
+  days: Record<string, DayState | undefined>;
+  load: (date: string, force?: boolean) => void;
+};
+
+const Context = createContext<TeeTimesContext | null>(null);
+
+/** Matches the server's cache lifetime; older data is refreshed in the background. */
+const STALE_MS = 5 * 60_000;
+
+/**
+ * Holds fetched tee times per date for as long as someone stays in the results
+ * pages, so moving between the course list and a course doesn't refetch.
+ */
+export function TeeTimesProvider({ children }: { children: React.ReactNode }) {
+  const [days, setDays] = useState<Record<string, DayState | undefined>>({});
+  const daysRef = useRef(days);
+  const inFlight = useRef(new Set<string>());
+
+  useEffect(() => {
+    daysRef.current = days;
+  }, [days]);
+
+  const load = useCallback((date: string, force = false) => {
+    if (inFlight.current.has(date)) return;
+    const existing = daysRef.current[date];
+    const fresh = existing?.status === "ready" && Date.now() - existing.fetchedAt < STALE_MS;
+    if (fresh && !force) return;
+
+    inFlight.current.add(date);
+    fetch(`/api/tee-times?date=${date}`)
+      .then((resp) => {
+        if (!resp.ok) throw new Error(`Tee times request failed: ${resp.status}`);
+        return resp.json() as Promise<TeeTimesResponse>;
+      })
+      .then(
+        ({ courses }): DayState => ({ status: "ready", courses, fetchedAt: Date.now() }),
+        (): DayState => ({ status: "error" })
+      )
+      .then((next) => {
+        inFlight.current.delete(date);
+        // Keep showing what we have if a background refresh fails.
+        setDays((prev) =>
+          next.status === "error" && prev[date]?.status === "ready" ? prev : { ...prev, [date]: next }
+        );
+      });
+  }, []);
+
+  const value = useMemo(() => ({ days, load }), [days, load]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export const useTeeTimes = (dates: string[]) => {
+  const context = useContext(Context);
+  if (!context) throw new Error("useTeeTimes must be used inside TeeTimesProvider");
+  const { days, load } = context;
+  const key = dates.join(",");
+
+  useEffect(() => {
+    key.split(",").forEach((date) => load(date));
+  }, [key, load]);
+
+  return useMemo(() => {
+    const loaded: Record<string, CourseDay[] | undefined> = {};
+    const loadingDates: string[] = [];
+    const errorDates: string[] = [];
+    key.split(",").forEach((date) => {
+      const day = days[date];
+      if (!day) loadingDates.push(date);
+      else if (day.status === "error") errorDates.push(date);
+      else loaded[date] = day.courses;
+    });
+    return {
+      /** Courses per date, for the dates that have arrived. */
+      loaded,
+      loadingDates,
+      errorDates,
+      retry: (date: string) => load(date, true),
+    };
+  }, [days, key, load]);
+};
