@@ -131,11 +131,19 @@
   animation: 140ms ease-in both rf-fade-out;
 }
 
-/* A course photo growing from its card into the top of the course page. */
+/*
+ * A course photo growing from its card into the top of the course page.
+ *
+ * The page being arrived at is drawn above this photo, so it must leave the
+ * photo's slot unpainted: a background behind the slot would cover the photo
+ * until the transition ends. The card keeps its white on the text area only.
+ *
+ * Rounded on top like the card. The course page's photo brings its own corners.
+ */
 ::view-transition-group(.rf-photo) {
   animation-duration: 420ms;
   animation-timing-function: var(--rf-ease-out);
-  border-radius: 14px;
+  border-radius: 14px 14px 0 0;
   overflow: clip;
 }
 /* Crop rather than squash while the two shapes differ. */

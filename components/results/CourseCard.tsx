@@ -99,7 +99,9 @@ export default function CourseCard({ result, href }: { result: CourseResult; hre
           height: "100%",
           textDecoration: "none",
           color: "inherit",
-          bgcolor: "background.paper",
+          // No background here: the white belongs to the text area below. Coming
+          // back from a course, this page is drawn above the photo as it shrinks
+          // into place, so anything painted behind the photo would cover it.
           border: 1,
           borderColor: "divider",
           borderRadius: 3.5,
@@ -125,7 +127,7 @@ export default function CourseCard({ result, href }: { result: CourseResult; hre
             />
           </Box>
         </ViewTransition>
-        <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.25, flex: 1 }}>
+        <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.25, flex: 1, bgcolor: "background.paper" }}>
           <Box>
             <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1.5 }}>
               <Typography component="h2" sx={{ fontFamily: displayFont, fontSize: "1.25rem", lineHeight: 1.2 }}>
