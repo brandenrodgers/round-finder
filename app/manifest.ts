@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_DESCRIPTION } from "@/lib/site";
 import { tokens } from "@/lib/theme";
 
 /**
@@ -10,8 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Round Finder",
     short_name: "Round Finder",
-    description:
-      "Search tee times at public golf courses around Boston in one place, then book directly with the course.",
+    description: SITE_DESCRIPTION,
     start_url: "/",
     scope: "/",
     display: "standalone",

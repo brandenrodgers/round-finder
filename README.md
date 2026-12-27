@@ -31,6 +31,16 @@ Tee times are also checked against sunset: a time is marked when a round startin
 - "Add to calendar" on a tee time links to `/api/calendar`, which returns an `.ics` event. It is a server route rather than a file built in the browser because phones only offer "Add to Calendar" for a real URL. The event is a reminder; it says plainly that it doesn't book the round.
 - `app/manifest.ts` makes the site installable to a phone's home screen. There is no service worker, so nothing extra is stored on the device.
 
+### Search engines and AI tools
+
+Three generated files tell crawlers what is here. None of them is a page, and all three are built with the site, so they cost nothing to serve.
+
+- `/robots.txt` (`app/robots.ts`) opens everything to crawlers, `/api` included, because the results pages load their tee times from it.
+- `/sitemap.xml` (`app/sitemap.ts`) lists the fixed pages and one page per live course. Searches and shared tee times are left out: each is a dated URL that is stale within days.
+- `/llms.txt` (`app/llms.txt/route.ts`, written by `lib/llms.ts`) describes the site for AI tools in the [llms.txt](https://llmstxt.org) format: how to link to a search, the JSON routes, and every course. It is built from the course list and the search limits, so adding a course updates it.
+
+All three use `SITE_URL` in `lib/site.ts`, which is the `www` address, since the bare domain redirects there.
+
 ### Caching
 
 `/api/tee-times` responses are cached at the CDN for 5 minutes (`s-maxage`), so most searches never touch the booking sites. If any course fails, the response is cached for only 60 seconds so it is retried soon. A small in-memory cache in `lib/teeTimesService.ts` covers local development and collapses concurrent identical requests.
@@ -151,6 +161,8 @@ app/
   api/weather/route.ts        Forecasts from Open-Meteo, daily and hourly
   api/calendar/route.ts       An .ics calendar entry for one tee time
   manifest.ts                 Makes the site installable
+  robots.ts, sitemap.ts       What crawlers may read, and the pages worth finding
+  llms.txt/route.ts           The site described for AI tools
   motion.css                  Keyframes and view-transition styles
 components/
   search/                     Day picker and the other search controls
@@ -167,5 +179,6 @@ lib/
   results.ts                  Filtering, merging days, sorting
   weather.ts                  Forecast parsing and the sunset check
   calendar.ts                 Calendar links and events
+  llms.ts                     The text of /llms.txt
   *.test.ts                   Unit tests
 ```

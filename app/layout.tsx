@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import ThemeRegistry from "@/components/ThemeRegistry";
+import { SITE_DESCRIPTION as description } from "@/lib/site";
 import { tokens } from "@/lib/theme";
 import "./motion.css";
 
@@ -12,9 +13,6 @@ const display = DM_Serif_Display({
 });
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const description =
-  "Search tee times at public golf courses around Boston in one place, then book directly with the course.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://round-finder.com"),
