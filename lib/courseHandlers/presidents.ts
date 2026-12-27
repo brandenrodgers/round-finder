@@ -16,6 +16,6 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.2409, lng: -71.0290 }, // Quincy, MA
+  coordinates: { lat: 42.2700, lng: -71.0425 }, // Quincy, MA
   location: "Quincy, MA",
 });

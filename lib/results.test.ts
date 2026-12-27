@@ -101,6 +101,55 @@ test("buildResults works while days are still loading, and applies the range fil
   assert.deepEqual(results.countsByDate, { [SAT]: 1 });
 });
 
+test("a price limit hides dearer tee times and ones with no listed price", () => {
+  const results = buildResults(
+    {
+      [SAT]: [
+        course("alpha", [teeTime(SAT, 8, { price: 35 }), teeTime(SAT, 9, { price: 60 })]),
+        course("bravo", [teeTime(SAT, 8)]),
+      ],
+    },
+    search({ maxPrice: 40 }),
+    NOW
+  );
+  assert.deepEqual(results.courses.map((r) => [r.course.id, r.teeTimes.length]), [["alpha", 1]]);
+  assert.deepEqual(results.countsByDate, { [SAT]: 1 });
+});
+
+test("favorites-only and distance filters apply to every kind of course", () => {
+  const boston = { lat: 42.36, lng: -71.06 };
+  const near = { coordinates: { lat: 42.4, lng: -71.1 } }; // about 3 miles
+  const far = { coordinates: { lat: 42.9, lng: -71.4 } }; // about 40 miles
+  const days = {
+    [SAT]: [
+      course("alpha", [teeTime(SAT, 8)], near),
+      course("bravo", [teeTime(SAT, 8)], far),
+      course("charlie", [], { ...far, failed: true }),
+      course("delta", [], { ...near, type: "manual" }),
+      course("echo", [], { ...far, type: "manual" }),
+    ],
+  };
+  const ids = (results: ReturnType<typeof buildResults>) => ({
+    courses: results.courses.map((r) => r.course.id),
+    manual: results.manual.map((c) => c.id),
+    unreachable: results.unreachable.map((c) => c.id),
+  });
+
+  assert.deepEqual(ids(buildResults(days, search({ within: 10 }), NOW, boston)), {
+    courses: ["alpha"],
+    manual: ["delta"],
+    unreachable: [],
+  });
+  // Without a location the distance limit can't be applied, so nothing is hidden.
+  assert.deepEqual(ids(buildResults(days, search({ within: 10 }), NOW, null)).courses, ["alpha", "bravo"]);
+
+  assert.deepEqual(ids(buildResults(days, search({ favorites: true }), NOW, null, ["bravo", "echo"])), {
+    courses: ["bravo"],
+    manual: ["echo"],
+    unreachable: [],
+  });
+});
+
 test("buildResults computes distance when location is known", () => {
   const results = buildResults(
     { [SAT]: [course("alpha", [teeTime(SAT, 8)], { coordinates: { lat: 42.36, lng: -71.06 } })] },

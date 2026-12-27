@@ -25,7 +25,7 @@ export default function Brand({ light = false }: { light?: boolean }) {
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- tiny local icon */}
-      <img src="/round-finder-icon.png" alt="" width={28} height={28} />
+      <img src="/icon-192.png" alt="" width={28} height={28} />
       Round Finder
     </Box>
   );

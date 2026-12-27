@@ -23,7 +23,8 @@ const lowestFee = (teeTime: ChronogolfTeeTime): number | undefined => {
 
 export const formatChronogolfResponse = (
   resp: ChronogolfTeeTime[],
-  date: string
+  date: string,
+  nineHoleOnly?: boolean
 ): TeeTime[] => {
   if (!Array.isArray(resp)) return [];
   const result: TeeTime[] = [];
@@ -40,7 +41,12 @@ export const formatChronogolfResponse = (
         availablePlayers: 4,
         startSide: teeTime.hole === 10 ? ("back" as const) : ("front" as const),
       };
-      // The request asks for 18-hole rates, so the fee only applies to 18.
+      // The fee is for the round length that was requested: 9 holes at a
+      // nine-hole course, 18 everywhere else.
+      if (nineHoleOnly) {
+        result.push({ ...base, holes: 9, price: lowestFee(teeTime) });
+        return;
+      }
       result.push({ ...base, holes: 9 });
       result.push({ ...base, holes: 18, price: lowestFee(teeTime) });
     });
@@ -64,17 +70,21 @@ export const makeChronogolfHandler = ({
   type: "live",
   bookLink: bookLink ?? `https://www.chronogolf.com/club/${clubId}#!`,
   fetchTeeTimes: async (date) => {
-    const { data } = await http.get<ChronogolfTeeTime[]>(
+    const { data, status } = await http.get<ChronogolfTeeTime[]>(
       `https://www.chronogolf.com/marketplace/clubs/${clubId}/teetimes`,
       {
         params: {
           date,
           course_id: courseId,
           "affiliation_type_ids[]": affiliationTypeId,
-          nb_holes: 18,
+          nb_holes: course.nineHoleOnly ? 9 : 18,
         },
+        // 422 means the date is further out than the course takes bookings.
+        // That is "nothing bookable yet", not a failure.
+        validateStatus: (code) => (code >= 200 && code < 300) || code === 422,
       }
     );
-    return formatChronogolfResponse(data, date);
+    if (status === 422) return [];
+    return formatChronogolfResponse(data, date, course.nineHoleOnly);
   },
 });

@@ -3,15 +3,19 @@ import { notFound } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
+import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
+import WbTwilightIcon from "@mui/icons-material/WbTwilight";
 import SiteHeader from "@/components/SiteHeader";
 import WeatherIcon from "@/components/results/WeatherIcon";
+import { calendarUrl, parseLinkTime } from "@/lib/calendar";
 import { findHandler } from "@/lib/courses";
 import { formatClock, formatDate, normalizeDate } from "@/lib/dates";
 import { bookingUrl, formatPrice } from "@/lib/format";
 import { isSearchableDate } from "@/lib/teeTimesService";
-import type { ClockTime, TeeTime } from "@/lib/types";
-import { DEFAULT_LOCATION, fetchWeather } from "@/lib/weather";
-import type { WeatherData } from "@/lib/weather";
+import { tokens } from "@/lib/theme";
+import type { TeeTime } from "@/lib/types";
+import { DEFAULT_LOCATION, fetchWeather, finishesAfterSunset, weatherAt } from "@/lib/weather";
+import type { HourWeather, WeatherData } from "@/lib/weather";
 
 type SearchParams = Promise<{
   courseId?: string;
@@ -26,13 +30,10 @@ const readLink = async (searchParams: SearchParams) => {
   const { courseId, date: rawDate, time: rawTime, holes: rawHoles, side } = await searchParams;
   const course = courseId ? findHandler(courseId) : undefined;
   const date = normalizeDate(rawDate);
-  const [hours, minutes] = (rawTime ?? "").split("-").map(Number);
+  const time = parseLinkTime(rawTime);
   const holes = Number(rawHoles);
-  if (!course || !date || !Number.isInteger(hours) || !Number.isInteger(minutes) || hours > 23 || minutes > 59) {
-    return null;
-  }
+  if (!course || !date || !time) return null;
   if (holes !== 9 && holes !== 18) return null;
-  const time: ClockTime = { hours, minutes };
   return { course, date, time, holes, side } as const;
 };
 
@@ -72,11 +73,16 @@ export default async function SharePage({ searchParams }: { searchParams: Search
   }
 
   let weather: WeatherData | undefined;
+  let atTeeTime: HourWeather | undefined;
   try {
-    weather = (await fetchWeather(course.coordinates ?? DEFAULT_LOCATION, date, date))[date];
+    const forecast = await fetchWeather(course.coordinates ?? DEFAULT_LOCATION, date, date, { hourly: true });
+    weather = forecast.days[date];
+    atTeeTime = weatherAt(forecast.hours, { date, time });
   } catch {
     // Weather is a nicety.
   }
+  const sunset = weather?.sunset;
+  const late = finishesAfterSunset({ time, holes }, sunset);
 
   const price = teeTime ? formatPrice(teeTime) : null;
   const moreTimesHref = `/tee-times/${course.id}?dates=${date}&holes=${holes}`;
@@ -135,15 +141,33 @@ export default async function SharePage({ searchParams }: { searchParams: Search
               </Typography>
             </Box>
 
-            {weather && (
+            {(atTeeTime || weather) && (
               <Typography
                 variant="body2"
                 color="text.secondary"
                 sx={{ mt: 1.5, display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}
               >
-                <WeatherIcon code={weather.wmoCode} sx={{ fontSize: 18 }} />
-                {weather.condition}, {weather.high}° / {weather.low}° · {weather.precipChance}% rain ·{" "}
-                {weather.windSpeed} mph wind
+                {atTeeTime ? (
+                  <>
+                    <WeatherIcon code={atTeeTime.wmoCode} sx={{ fontSize: 18 }} />
+                    {atTeeTime.temp}° at tee time · {atTeeTime.precipChance}% rain · {atTeeTime.windSpeed} mph wind
+                  </>
+                ) : weather ? (
+                  <>
+                    <WeatherIcon code={weather.wmoCode} sx={{ fontSize: 18 }} />
+                    {weather.condition}, {weather.high}° / {weather.low}° · {weather.precipChance}% rain ·{" "}
+                    {weather.windSpeed} mph wind
+                  </>
+                ) : null}
+              </Typography>
+            )}
+            {late && sunset && (
+              <Typography
+                variant="body2"
+                sx={{ mt: 0.75, display: "flex", alignItems: "center", gap: 0.75, color: tokens.gold, fontWeight: 600 }}
+              >
+                <WbTwilightIcon sx={{ fontSize: 18, flexShrink: 0 }} />
+                Sunset is at {formatClock(sunset)}, so {holes} holes may not finish in daylight.
               </Typography>
             )}
 
@@ -163,6 +187,14 @@ export default async function SharePage({ searchParams }: { searchParams: Search
               )}
               <Button href={moreTimesHref} variant={teeTime ? "text" : "contained"} size="large">
                 See other times at this course
+              </Button>
+              <Button
+                href={calendarUrl(course, { date, time, holes })}
+                variant="text"
+                size="large"
+                startIcon={<EventOutlinedIcon />}
+              >
+                Add to calendar
               </Button>
             </Box>
           </Box>

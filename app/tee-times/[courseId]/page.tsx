@@ -12,5 +12,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { courseId } = await params;
-  return <CourseDetail courseId={courseId} />;
+  return <CourseDetail courseId={courseId} coordinates={findHandler(courseId)?.coordinates} />;
 }

@@ -50,6 +50,28 @@ export const zonedNow = (
   };
 };
 
+/**
+ * The instant at which a course-local date and time of day occurs, wherever
+ * this code happens to run.
+ */
+export const zonedTimeToInstant = (
+  date: string,
+  { hours, minutes }: ClockTime,
+  timeZone: string = COURSE_TIME_ZONE
+): Date => {
+  const [year, month, day] = date.split("-").map(Number);
+  const wanted = Date.UTC(year, month - 1, day, hours, minutes);
+  // How far the zone's clock is from UTC at a given instant.
+  const offsetAt = (instant: number): number => {
+    const local = zonedNow(new Date(instant), timeZone);
+    const [y, m, d] = local.date.split("-").map(Number);
+    return Date.UTC(y, m - 1, d, local.hours, local.minutes) - instant;
+  };
+  // Two passes, so the answer is right on the days the clocks change.
+  const firstGuess = wanted - offsetAt(wanted);
+  return new Date(wanted - offsetAt(firstGuess));
+};
+
 export const todayIso = (now: Date = new Date()): string => zonedNow(now).date;
 
 /** Format a YYYY-MM-DD date, e.g. formatDate(d, { weekday: "short", month: "short", day: "numeric" }). */

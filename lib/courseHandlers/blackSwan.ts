@@ -19,7 +19,7 @@ export default makeChronogolfHandler({
   id: ID,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.1979, lng: -71.0205 },
+  coordinates: { lat: 42.7180, lng: -71.0112 },
   location: "Georgetown, MA",
   hasRange: true,
 });

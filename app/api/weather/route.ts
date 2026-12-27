@@ -4,9 +4,10 @@ import { diffDays, isIsoDate } from "@/lib/dates";
 import { DEFAULT_LOCATION, fetchWeather } from "@/lib/weather";
 
 /**
- * GET /api/weather?start=YYYY-MM-DD&end=YYYY-MM-DD[&lat=..&lng=..]
+ * GET /api/weather?start=YYYY-MM-DD&end=YYYY-MM-DD[&lat=..&lng=..][&hourly=1]
  *
- * Daily forecasts keyed by date. Days beyond the forecast range are omitted.
+ * Daily forecasts keyed by date, with sunrise and sunset. `hourly=1` adds an
+ * hour-by-hour forecast. Days beyond the forecast range are omitted.
  */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
@@ -26,9 +27,11 @@ export async function GET(req: NextRequest) {
     Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 
   try {
-    const days = await fetchWeather(hasLocation ? { lat, lng } : DEFAULT_LOCATION, start, end);
+    const forecast = await fetchWeather(hasLocation ? { lat, lng } : DEFAULT_LOCATION, start, end, {
+      hourly: params.get("hourly") === "1",
+    });
     return NextResponse.json(
-      { days },
+      forecast,
       { headers: { "Cache-Control": "public, max-age=0, s-maxage=1800, stale-while-revalidate=1800" } }
     );
   } catch {

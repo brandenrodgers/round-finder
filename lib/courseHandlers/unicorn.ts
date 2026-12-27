@@ -16,7 +16,7 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.4840, lng: -71.0880 }, // Stoneham, MA
+  coordinates: { lat: 42.4866, lng: -71.1120 }, // Stoneham, MA
   location: "Stoneham, MA",
   nineHoleOnly: true,
 });

@@ -8,7 +8,7 @@ export default makeManualHandler({
   image:
     "https://www.butterbrookgc.com/images/stories/galleries/gallery/gal020.jpg",
   rank: 7,
-  coordinates: { lat: 42.5742, lng: -71.4525 }, // Westford, MA
+  coordinates: { lat: 42.5344, lng: -71.4074 }, // Westford, MA
   location: "Westford, MA",
   hasRange: true,
 });

@@ -16,7 +16,7 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.4864, lng: -71.4479 }, // Acton, MA
+  coordinates: { lat: 42.5048, lng: -71.4272 }, // Acton, MA
   location: "Acton, MA",
   nineHoleOnly: true,
 });

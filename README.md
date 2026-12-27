@@ -12,6 +12,25 @@ The app reads availability from the booking platforms the courses already use, n
 4. Filtering, sorting, and grouping happen in the browser (`lib/results.ts`), so changing the filters doesn't refetch.
 5. Clicking a tee time opens the course's own booking site.
 
+### Filters
+
+The results page has four optional filters, each carried in the URL: favorites only (`favorites=1`), a price limit (`maxPrice=40`), a distance limit in miles (`within=15`), and courses with a driving range (`range=1`).
+
+- A price limit hides tee times with no listed price, since there's no telling whether they fit.
+- A distance limit needs the visitor's location. Until that is known it hides nothing, and the page says so.
+- On a single course's page only the price limit applies; the other three choose courses.
+
+### Weather and daylight
+
+Forecasts come from Open-Meteo through `/api/weather`. The results list shows each day's forecast. A course's page asks for the forecast at that course, hour by hour, so every tee time shows the temperature, chance of rain, and wind for the hour it starts.
+
+Tee times are also checked against sunset: a time is marked when a round starting then would still be going at sunset, allowing about 4½ hours for 18 holes and 2¼ for 9 (`ROUND_MINUTES` in `lib/weather.ts`).
+
+### Calendar and home screen
+
+- "Add to calendar" on a tee time links to `/api/calendar`, which returns an `.ics` event. It is a server route rather than a file built in the browser because phones only offer "Add to Calendar" for a real URL. The event is a reminder; it says plainly that it doesn't book the round.
+- `app/manifest.ts` makes the site installable to a phone's home screen. There is no service worker, so nothing extra is stored on the device.
+
 ### Caching
 
 `/api/tee-times` responses are cached at the CDN for 5 minutes (`s-maxage`), so most searches never touch the booking sites. If any course fails, the response is cached for only 60 seconds so it is retried soon. A small in-memory cache in `lib/teeTimesService.ts` covers local development and collapses concurrent identical requests.
@@ -26,10 +45,10 @@ All dates and times are course-local (`America/New_York`), regardless of where t
 
 Stored in the visitor's `localStorage`, never on a server:
 
-- `round-finder:preferences`: last holes, players, time window, range filter, and sort
+- `round-finder:preferences`: last holes, players, time window, filters, and sort
 - `round-finder:favorites`: favorited course ids (favorites sort first under "Recommended")
 
-Location is only requested when the visitor asks for it ("Use my location" or the Nearest sort), or silently if they have already granted it.
+Location is only requested when the visitor asks for it ("Use my location", the Nearest sort, or a distance limit), or silently if they have already granted it.
 
 ## Courses
 
@@ -39,10 +58,12 @@ Every course is one small file in `lib/courseHandlers/`, registered in `lib/cour
 |---|---|---|---|
 | TeeItUp / PHX (`*.book.teeitup.golf`) | `makePHXHandler` | Yes, as a range across rates | Fees arrive in cents; times in UTC |
 | ForeUp (`foreupsoftware.com`) | `makeForeupsoftwareHandler` | Yes | Separate 9- and 18-hole fees and spots |
-| Chronogolf (`chronogolf.com`) | `makeChronogolfHandler` | 18 holes only | Doesn't report open spots |
+| Chronogolf (`chronogolf.com`) | `makeChronogolfHandler` | 18 holes only (9 at a nine-hole course) | Doesn't report open spots |
 | Anything else | `makeManualHandler` | No | Listed under "More courses nearby" with a link out |
 
-Courses on **CPS Golf** (`*.cps.golf`) and **Tenfore** are link-only: both sites reject requests that don't come from their own web apps, and working around that isn't something this project does.
+Courses on **CPS Golf** (`*.cps.golf`) and **Tenfore** are link-only: both sites reject requests that don't come from their own web apps, and working around that isn't something this project does. Courses on Teesnap, Club Caddie, GolfRev, and Quick18 are link-only because there is no adapter for those platforms.
+
+Some ForeUp courses (Hoodkroft, Ould Newbury, Pembroke) are link-only for a different reason: they switch online booking off for the winter, which hides the ids a live handler needs. Once they reopen, the ids can be read from the booking page and the course moved to a live handler.
 
 ### Adding a course
 
@@ -66,7 +87,13 @@ export default makePHXHandler({
 
 Then import it in `lib/courseHandlers/index.ts` and add it to `courseHandlers` (live) or `manualCourseHandlers` (link-only). Run `npm test`: it checks that every course has a unique id, valid links, and coordinates.
 
-To find a course's ids, open its booking site and watch the network tab for calls to `phx-api-be-east-1b.kenna.io` (facility id and the `X-Be-Alias` header) or `foreupsoftware.com` (`booking_class`, `schedule_id`, and the booking id in the page URL).
+To find a course's ids:
+
+- **TeeItUp**: the alias is the first part of the booking site's address (`my-golf-course.book.teeitup.golf`). Requesting `https://phx-api-be-east-1b.kenna.io/facilities` with the header `X-Be-Alias: <alias>` returns the facility id.
+- **ForeUp**: the booking id is in the page URL (`/booking/<bookingId>/...`). The page source defines `SCHEDULES`, which lists each schedule's `teesheet_id` (the schedule id) and its booking classes; use the public one.
+- **Chronogolf**: `https://www.chronogolf.com/private_api/clubs/<slug or id>` returns the club id and the default `affiliation_type_id`, and `/marketplace/clubs/<id>/courses` lists course ids.
+
+Coordinates should be the course itself, not the middle of its town: distances, the distance filter, and the course's forecast all use them.
 
 There is also a Claude Code skill for this: `/add-course <course name> <booking link>`.
 
@@ -113,7 +140,9 @@ app/
   share/page.tsx              Landing page for a shared tee time
   courses/page.tsx            Every supported course
   api/tee-times/route.ts      Tee times for one date, CDN-cached
-  api/weather/route.ts        Forecasts from Open-Meteo
+  api/weather/route.ts        Forecasts from Open-Meteo, daily and hourly
+  api/calendar/route.ts       An .ics calendar entry for one tee time
+  manifest.ts                 Makes the site installable
 components/
   search/                     Day picker and the other search controls
   results/                    Results list, map, course page, tee time tiles
@@ -124,7 +153,9 @@ lib/
                               Platform adapters: fetch + normalize
   teeTimesService.ts          Fans out to every course, with caching
   dates.ts                    Course-local dates and times
-  search.ts                   Search <-> URL, preferences, limits
+  search.ts                   Search <-> URL, preferences, filters, limits
   results.ts                  Filtering, merging days, sorting
+  weather.ts                  Forecast parsing and the sunset check
+  calendar.ts                 Calendar links and events
   *.test.ts                   Unit tests
 ```

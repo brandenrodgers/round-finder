@@ -1,8 +1,6 @@
 "use client";
 
 import Box from "@mui/material/Box";
-import Checkbox from "@mui/material/Checkbox";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { formatTimeWindow } from "@/lib/format";
@@ -17,7 +15,6 @@ export type SearchDraft = {
   players: Players;
   from: number;
   to: number;
-  range: boolean;
 };
 
 const HOLES: Array<{ value: Holes; label: string }> = [
@@ -63,13 +60,11 @@ export default function SearchFields({
   today,
   value,
   onChange,
-  showRange = false,
 }: {
   /** Null until the browser clock is available; the day picker waits for it. */
   today: string | null;
   value: SearchDraft;
   onChange: (patch: Partial<SearchDraft>) => void;
-  showRange?: boolean;
 }) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
@@ -93,14 +88,6 @@ export default function SearchFields({
       <Field label="Tee off between" aside={formatTimeWindow(value.from, value.to)}>
         <TimeWindow from={value.from} to={value.to} onChange={(from, to) => onChange({ from, to })} />
       </Field>
-
-      {showRange && (
-        <FormControlLabel
-          sx={{ mt: -1 }}
-          control={<Checkbox checked={value.range} onChange={(event) => onChange({ range: event.target.checked })} />}
-          label={<Typography variant="body2">Only courses with a driving range</Typography>}
-        />
-      )}
     </Box>
   );
 }

@@ -12,9 +12,10 @@ import { useClock } from "@/hooks/useClock";
 import { requestLocation } from "@/hooks/useLocation";
 import { formatWeekdayAndDay, plural } from "@/lib/format";
 import type { Now } from "@/lib/results";
-import { EARLIEST_HOUR, LATEST_HOUR } from "@/lib/search";
+import { EARLIEST_HOUR, LATEST_HOUR, NO_FILTERS, hasFilters } from "@/lib/search";
 import CourseCard from "./CourseCard";
 import DayTabs from "./DayTabs";
+import FilterBar from "./FilterBar";
 import OtherCourses from "./OtherCourses";
 import ResultsToolbar from "./ResultsToolbar";
 import { useResults } from "./useResults";
@@ -60,7 +61,19 @@ export function ResultsSkeleton() {
   );
 }
 
-function EmptyState({ onWiden }: { onWiden?: () => void }) {
+function EmptyState({
+  filtered,
+  noFavorites,
+  onClearFilters,
+  onWiden,
+}: {
+  /** Whether optional filters are narrowing the search. */
+  filtered: boolean;
+  /** The favorites filter is on but nothing has been favorited yet. */
+  noFavorites: boolean;
+  onClearFilters: () => void;
+  onWiden?: () => void;
+}) {
   return (
     <Box
       sx={{
@@ -75,17 +88,27 @@ function EmptyState({ onWiden }: { onWiden?: () => void }) {
     >
       <SportsGolfIcon sx={{ fontSize: 40, color: "primary.main", mb: 1 }} />
       <Typography variant="h3" sx={{ fontSize: "1.5rem", mb: 0.75 }}>
-        No tee times match
+        {noFavorites ? "No favorite courses yet" : filtered ? "No tee times match your filters" : "No tee times match"}
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 360, mx: "auto", mb: 2.5 }}>
-        Nothing is open for that group size and time window. Try a wider time window, fewer
-        players, or another day.
+      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 380, mx: "auto", mb: 2.5 }}>
+        {noFavorites
+          ? "Tap the heart on a course to make it a favorite. Until then, clear the filter to see every course."
+          : filtered
+            ? "Nothing is open that fits both your search and your filters. Clearing the filters shows everything that's open."
+            : "Nothing is open for that group size and time window. Try a wider time window, fewer players, or another day."}
       </Typography>
-      {onWiden && (
-        <Button variant="contained" onClick={onWiden}>
-          Search the whole day
-        </Button>
-      )}
+      <Box sx={{ display: "flex", gap: 1, justifyContent: "center", flexWrap: "wrap" }}>
+        {filtered && (
+          <Button variant="contained" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        )}
+        {onWiden && (
+          <Button variant={filtered ? "outlined" : "contained"} onClick={onWiden}>
+            Search the whole day
+          </Button>
+        )}
+      </Box>
     </Box>
   );
 }
@@ -102,6 +125,7 @@ function Results({ now }: { now: Now }) {
     errorDates,
     retry,
     location,
+    favorites,
     weather,
   } = useResults(now);
 
@@ -136,6 +160,11 @@ function Results({ now }: { now: Now }) {
             failed={errorDates}
             weather={weather}
           />
+          {!allFailed && (
+            <Box sx={{ mt: 1.5 }}>
+              <FilterBar search={search} onChange={update} locationKnown={location.status === "granted"} />
+            </Box>
+          )}
         </Box>
 
         {errorDates.length > 0 && (
@@ -169,9 +198,13 @@ function Results({ now }: { now: Now }) {
               Use my location
             </Button>
             <Typography variant="caption" color="text.secondary">
-              {location.status === "denied"
-                ? "Location is blocked for this site, so distances aren't shown."
-                : "Shows how far each course is and sorts nearby ones higher."}
+              {search.within !== null
+                ? location.status === "denied"
+                  ? "Location is blocked for this site, so the distance limit can't be applied."
+                  : "Allow location to apply your distance limit."
+                : location.status === "denied"
+                  ? "Location is blocked for this site, so distances aren't shown."
+                  : "Shows how far each course is and sorts nearby ones higher."}
             </Typography>
           </Box>
         )}
@@ -180,6 +213,9 @@ function Results({ now }: { now: Now }) {
           <CardSkeletons />
         ) : allFailed ? null : courses.length === 0 && !stillLoading ? (
           <EmptyState
+            filtered={hasFilters(search)}
+            noFavorites={search.favorites && favorites.length === 0}
+            onClearFilters={() => update(NO_FILTERS)}
             onWiden={
               search.from > EARLIEST_HOUR || search.to < LATEST_HOUR
                 ? () => update({ from: EARLIEST_HOUR, to: LATEST_HOUR })

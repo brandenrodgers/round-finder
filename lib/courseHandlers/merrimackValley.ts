@@ -16,6 +16,6 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.7362, lng: -71.2090 }, // Methuen, MA
+  coordinates: { lat: 42.7538, lng: -71.1771 }, // Methuen, MA
   location: "Methuen, MA",
 });

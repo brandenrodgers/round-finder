@@ -16,7 +16,7 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.4274, lng: -71.4614 }, // Maynard, MA
+  coordinates: { lat: 42.4432, lng: -71.4497 }, // Maynard, MA
   location: "Maynard, MA",
   nineHoleOnly: true,
 });

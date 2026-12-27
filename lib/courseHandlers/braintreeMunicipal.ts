@@ -15,6 +15,6 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.1958, lng: -70.9894 }, // Braintree, MA
+  coordinates: { lat: 42.1925, lng: -71.0141 }, // Braintree, MA
   location: "Braintree, MA",
 });

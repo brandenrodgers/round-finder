@@ -18,7 +18,7 @@ export default makeForeupsoftwareHandler({
   name: NAME,
   rank: RANK,
   scheduleId: SCHEDULE_ID,
-  coordinates: { lat: 42.7285, lng: -71.1861 }, // Methuen, MA
+  coordinates: { lat: 42.6952, lng: -71.2355 }, // Methuen, MA
   location: "Methuen, MA",
   hasRange: true,
 });

@@ -12,6 +12,6 @@ export default makeManualHandler({
   image:
     "https://www.sagamoregolf.com/images/Sagamore-SPRING/images/photo-gallery-sagamore-SPRING/SAGAMORE%20SPRING-22.jpg",
   rank: 6,
-  coordinates: { lat: 42.533, lng: -71.0443 }, // Lynnfield, MA
+  coordinates: { lat: 42.5593, lng: -71.0419 }, // Lynnfield, MA
   location: "Lynnfield, MA",
 });

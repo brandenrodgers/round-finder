@@ -16,6 +16,6 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.4312, lng: -71.5031 }, // Stow, MA
+  coordinates: { lat: 42.4248, lng: -71.5184 }, // Stow, MA
   location: "Stow, MA",
 });

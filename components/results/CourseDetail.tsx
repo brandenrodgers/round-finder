@@ -10,16 +10,22 @@ import Skeleton from "@mui/material/Skeleton";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import CloseIcon from "@mui/icons-material/Close";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import WbTwilightIcon from "@mui/icons-material/WbTwilight";
 import { useClock } from "@/hooks/useClock";
+import { useWeather } from "@/hooks/useWeather";
 import { formatDate } from "@/lib/dates";
 import { bookingUrl, formatFromPrice, plural, shareText, shareUrl } from "@/lib/format";
 import { haversineDistance } from "@/lib/distance";
 import { groupByDate, matchesFilter } from "@/lib/results";
 import type { Now } from "@/lib/results";
-import type { CourseInfo, TeeTime } from "@/lib/types";
+import { tokens } from "@/lib/theme";
+import type { Coordinates, CourseInfo, TeeTime } from "@/lib/types";
+import { ROUND_MINUTES, finishesAfterSunset, weatherAt } from "@/lib/weather";
 import { CourseMeta } from "./CourseCard";
 import DayTabs from "./DayTabs";
+import { describePrice } from "./FilterBar";
 import FavoriteButton from "./FavoriteButton";
 import RankBadge from "./RankBadge";
 import { PageBody, ResultsSkeleton } from "./ResultsView";
@@ -33,7 +39,15 @@ const tileGridSx = {
   gap: { xs: 1.25, sm: 1.5 },
 };
 
-function Detail({ now, courseId }: { now: Now; courseId: string }) {
+function Detail({
+  now,
+  courseId,
+  coordinates,
+}: {
+  now: Now;
+  courseId: string;
+  coordinates: Coordinates | null;
+}) {
   const {
     today,
     search,
@@ -46,7 +60,10 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
     retry,
     location,
     weather,
-  } = useResults(now, { ignoreRangeFilter: true });
+  } = useResults(now, { ignoreCourseFilters: true });
+  // The forecast at the course itself, hour by hour, rather than near the person.
+  const forecast = useWeather(search.dates, coordinates, { hourly: true });
+  const courseWeather = Object.keys(forecast.days).length ? forecast.days : weather;
   const [copied, setCopied] = useState(false);
 
   const listHref = hrefFor("/tee-times");
@@ -90,7 +107,7 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
               <Skeleton variant="rounded" height={220} sx={{ borderRadius: 3.5, mb: 3 }} />
               <Box sx={tileGridSx}>
                 {Array.from({ length: 8 }, (_, i) => (
-                  <Skeleton key={i} variant="rounded" height={112} sx={{ borderRadius: 3 }} />
+                  <Skeleton key={i} variant="rounded" height={136} sx={{ borderRadius: 3 }} />
                 ))}
               </Box>
             </>
@@ -136,6 +153,9 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
     counts[date] = times.filter((teeTime) => matchesFilter(teeTime, search, now)).length;
   });
   const price = formatFromPrice(result?.minPrice);
+  const sunsetOn = (date: string) => courseWeather[date]?.sunset;
+  const someRunLate = teeTimes.some((teeTime) => finishesAfterSunset(teeTime, sunsetOn(teeTime.date)));
+  const roundLength = ROUND_MINUTES[search.holes] === 270 ? "4½" : "2¼";
 
   return (
     <>
@@ -192,11 +212,26 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
             mb: 2,
           }}
         >
-          <Typography aria-live="polite" sx={{ fontWeight: 600 }}>
-            {stillLoading && !teeTimes.length
-              ? "Checking tee times…"
-              : `${plural(teeTimes.length, "tee time")}${price ? ` · ${price}` : ""}`}
-          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
+            <Typography aria-live="polite" sx={{ fontWeight: 600 }}>
+              {stillLoading && !teeTimes.length
+                ? "Checking tee times…"
+                : `${plural(teeTimes.length, "tee time")}${price ? ` · ${price}` : ""}`}
+            </Typography>
+            {search.maxPrice !== null && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                endIcon={<CloseIcon />}
+                aria-label={`Remove the price limit (${describePrice(search.maxPrice)})`}
+                onClick={() => update({ maxPrice: null })}
+                sx={{ borderColor: "divider", bgcolor: "background.paper", py: 0.25 }}
+              >
+                {describePrice(search.maxPrice)}
+              </Button>
+            )}
+          </Box>
           <Button
             href={bookingUrl(course, search.dates.length === 1 ? search.dates[0] : search.day ?? undefined)}
             target="_blank"
@@ -216,8 +251,21 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
             onSelect={(day) => update({ day })}
             counts={counts}
             failed={errorDates}
-            weather={weather}
+            weather={courseWeather}
           />
+          {someRunLate && (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mt: 1.5, display: "flex", alignItems: "center", gap: 0.75 }}
+            >
+              <WbTwilightIcon sx={{ fontSize: 16, color: tokens.gold, flexShrink: 0 }} />
+              <span>
+                Times marked with the sunset are late enough that {search.holes} holes (about{" "}
+                {roundLength} hours) may not finish in daylight.
+              </span>
+            </Typography>
+          )}
         </Box>
 
         {failedDates.length > 0 && (
@@ -237,7 +285,14 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
             )}
             <Box sx={tileGridSx}>
               {times.map((teeTime, i) => (
-                <TeeTimeTile key={`${date}-${i}`} course={course} teeTime={teeTime} onShare={handleShare} />
+                <TeeTimeTile
+                  key={`${date}-${i}`}
+                  course={course}
+                  teeTime={teeTime}
+                  weather={weatherAt(forecast.hours, teeTime)}
+                  sunset={sunsetOn(date)}
+                  onShare={handleShare}
+                />
               ))}
             </Box>
           </Box>
@@ -246,7 +301,7 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
         {stillLoading && (
           <Box sx={tileGridSx} aria-hidden>
             {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} variant="rounded" height={112} sx={{ borderRadius: 3 }} />
+              <Skeleton key={i} variant="rounded" height={136} sx={{ borderRadius: 3 }} />
             ))}
           </Box>
         )}
@@ -267,7 +322,9 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
               Nothing open here for this search
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-              Try a wider time window or another day, or see what other courses have.
+              {search.maxPrice !== null
+                ? `Nothing here is listed at ${describePrice(search.maxPrice).toLowerCase()}. Remove the price limit, or try a wider time window or another day.`
+                : "Try a wider time window or another day, or see what other courses have."}
             </Typography>
             <Button component={Link} href={listHref} variant="contained">
               See all courses
@@ -287,7 +344,14 @@ function Detail({ now, courseId }: { now: Now; courseId: string }) {
   );
 }
 
-export default function CourseDetail({ courseId }: { courseId: string }) {
+export default function CourseDetail({
+  courseId,
+  coordinates = null,
+}: {
+  courseId: string;
+  /** Where the course is, so its own forecast can load alongside the tee times. */
+  coordinates?: Coordinates | null;
+}) {
   const now = useClock();
-  return now ? <Detail now={now} courseId={courseId} /> : <ResultsSkeleton />;
+  return now ? <Detail now={now} courseId={courseId} coordinates={coordinates} /> : <ResultsSkeleton />;
 }

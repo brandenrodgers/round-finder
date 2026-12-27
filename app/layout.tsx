@@ -27,6 +27,8 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: { card: "summary_large_image", title: "Round Finder", description },
+  // Opens in its own window when added to an iPhone or iPad home screen.
+  appleWebApp: { capable: true, title: "Round Finder", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: tokens.paper };

@@ -18,6 +18,6 @@ export default makeForeupsoftwareHandler({
   name: NAME,
   rank: RANK,
   scheduleId: SCHEDULE_ID,
-  coordinates: { lat: 42.3307, lng: -71.2203 }, // Newton, MA
+  coordinates: { lat: 42.3434, lng: -71.1739 }, // Newton, MA
   location: "Newton, MA",
 });

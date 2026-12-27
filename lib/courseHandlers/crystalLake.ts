@@ -16,6 +16,6 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.7697, lng: -71.0814 }, // Haverhill, MA
+  coordinates: { lat: 42.8034, lng: -71.1382 }, // Haverhill, MA
   location: "Haverhill, MA",
 });

@@ -22,6 +22,7 @@ Check the booking link (if provided) against these supported platforms:
 |----------|-------------|--------------|
 | ForeUp | `foreupsoftware.com` | LIVE — `makeForeupsoftwareHandler` |
 | TeeItUp / PHX | `*.book.teeitup.golf` or `kenna.io` | LIVE — `makePHXHandler` |
+| Chronogolf | `chronogolf.com` | LIVE — `makeChronogolfHandler` |
 | CPS Golf | `*.cps.golf` | MANUAL — `makeManualHandler` |
 | No link or other | anything else | MANUAL — `makeManualHandler` |
 
@@ -29,7 +30,11 @@ If no booking link is provided, or if the platform is unrecognized, use a manual
 
 **For ForeUp URLs**, try to extract `bookingClass`, `scheduleId`, and `bookingId` from the URL path/params (e.g. `foreupsoftware.com/index.php/booking/{bookingId}/{scheduleId}`). If you can't extract them, use a manual handler and tell the user what IDs they'll need to supply to convert it to a live handler later.
 
-**For TeeItUp/PHX URLs**, try to extract `facilityId` and `facilityAlias` from the URL (e.g. `{facilityAlias}.book.teeitup.golf/?course={facilityId}`). If you can't extract them, use a manual handler.
+**For ForeUp URLs without a schedule in the path**, fetch the booking page: its source defines `SCHEDULES`, listing each schedule's `teesheet_id` (the `scheduleId`) and its `booking_classes`. Use the public class (often "Online Booking", "General Public" or "Non-Resident"; never one marked `online_booking_protected`). If `SCHEDULES` is `false`, the course has online booking switched off (common in winter): use a manual handler for now and say so.
+
+**For TeeItUp/PHX URLs**, try to extract `facilityId` and `facilityAlias` from the URL (e.g. `{facilityAlias}.book.teeitup.golf/?course={facilityId}`). If the id is missing, request `https://phx-api-be-east-1b.kenna.io/facilities` with the header `X-Be-Alias: {facilityAlias}`; the response lists it. If you can't extract them, use a manual handler.
+
+**For Chronogolf URLs**, `https://www.chronogolf.com/private_api/clubs/{slug or id}` returns the `clubId` and the default `affiliation_type_id`, and `https://www.chronogolf.com/marketplace/clubs/{clubId}/courses` lists the `courseId` and its hole count. Pass `clubId`, `courseId`, `affiliationTypeId` and the club's `bookLink` to `makeChronogolfHandler`, and set `nineHoleOnly: true` for a nine-hole course. See `lib/courseHandlers/sassamonTrace.ts`.
 
 ---
 
@@ -38,7 +43,7 @@ If no booking link is provided, or if the platform is unrecognized, use a manual
 Use WebSearch to find the following information about the course. Search for the course name + "golf course" if needed to disambiguate:
 
 - **City and state** — where the course is located (format: "City, ST")
-- **GPS coordinates** — latitude and longitude (search for the course on Google Maps or similar; use decimal degrees with 4 decimal places)
+- **GPS coordinates** — latitude and longitude of the course itself, not the middle of its town (distances, the distance filter and the course's forecast all use them; use decimal degrees with 4 decimal places)
 - **Quality rank** — a rating from 1–10 based on the course's reputation. Use golf review sites (Golf Advisor, Golf Pass, Golf Digest rankings, etc.) to inform this. Map to this scale:
   - 9–10: Top-tier, nationally recognized
   - 7–8: Great course, well-reviewed locally

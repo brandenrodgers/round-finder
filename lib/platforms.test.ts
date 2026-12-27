@@ -106,3 +106,14 @@ test("Chronogolf: skips full and frozen slots; the fee applies to 18 holes", () 
     { date: DATE, time: { hours: 7, minutes: 12 }, availablePlayers: 4, startSide: "back", holes: 18, price: 55 },
   ]);
 });
+
+test("Chronogolf: a nine-hole course lists 9 holes only, with the fee", () => {
+  const result = formatChronogolfResponse(
+    [{ start_time: "08:00", hole: 1, out_of_capacity: false, frozen: false, green_fees: [{ green_fee: 24 }] }],
+    DATE,
+    true
+  );
+  assert.deepEqual(result, [
+    { date: DATE, time: { hours: 8, minutes: 0 }, availablePlayers: 4, startSide: "front", holes: 9, price: 24 },
+  ]);
+});

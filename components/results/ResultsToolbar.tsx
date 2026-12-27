@@ -39,7 +39,6 @@ function EditSearchDialog({
     players: search.players,
     from: search.from,
     to: search.to,
-    range: search.range,
   });
 
   return (
@@ -57,7 +56,6 @@ function EditSearchDialog({
           today={today}
           value={draft}
           onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-          showRange
         />
         <Button variant="contained" size="large" fullWidth sx={{ mt: 2.5 }} onClick={() => onApply(draft)}>
           Show tee times
@@ -238,7 +236,6 @@ export default function ResultsToolbar({
               <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>· </Box>
               {search.holes} holes · {search.players} {search.players === 1 ? "player" : "players"} ·{" "}
               {formatTimeWindow(search.from, search.to)}
-              {search.range ? " · Driving range" : ""}
             </Box>
           </Box>
         </Box>

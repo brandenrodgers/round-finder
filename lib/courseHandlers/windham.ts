@@ -16,7 +16,7 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.8069, lng: -71.2978 }, // Windham, NH
+  coordinates: { lat: 42.8188, lng: -71.3107 }, // Windham, NH
   location: "Windham, NH",
   hasRange: true,
 });

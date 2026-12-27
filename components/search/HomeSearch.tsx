@@ -25,7 +25,6 @@ export default function HomeSearch() {
     players: preferences.players,
     from: preferences.from,
     to: preferences.to,
-    range: false,
     ...changes,
   };
 
@@ -33,7 +32,9 @@ export default function HomeSearch() {
     event.preventDefault();
     if (!today) return;
     const dates = cleanDates(draft.dates, today);
-    const next = { ...preferences, ...draft, range: false, dates: dates.length ? dates : [today] };
+    // Saved filters (price, distance, favorites, driving range) carry over too;
+    // the results page shows which are on.
+    const next = { ...preferences, ...draft, dates: dates.length ? dates : [today] };
     preferencesStore.write({ ...preferences, holes: next.holes, players: next.players, from: next.from, to: next.to });
     setSubmitting(true);
     router.push(`/tee-times?${serializeSearch({ ...next, day: null, view: "list" })}`);

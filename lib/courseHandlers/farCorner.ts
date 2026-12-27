@@ -18,7 +18,7 @@ export default makeForeupsoftwareHandler({
   name: NAME,
   rank: RANK,
   scheduleId: SCHEDULE_ID,
-  coordinates: { lat: 42.6544, lng: -71.2097 }, // Boxford, MA
+  coordinates: { lat: 42.7311, lng: -71.0846 }, // Boxford, MA
   location: "Boxford, MA",
   hasRange: true,
 });

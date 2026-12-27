@@ -16,7 +16,7 @@ export default makePHXHandler({
   image: IMAGE,
   name: NAME,
   rank: RANK,
-  coordinates: { lat: 42.1624, lng: -71.2180 }, // Norwood, MA
+  coordinates: { lat: 42.1986, lng: -71.1821 }, // Norwood, MA
   location: "Norwood, MA",
   hasRange: true,
 });

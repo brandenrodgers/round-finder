@@ -34,11 +34,15 @@ export type Results = {
 
 export type Now = { date: string } & ClockTime;
 
-type Filter = Pick<Search, "holes" | "players" | "from" | "to">;
+type Filter = Pick<Search, "holes" | "players" | "from" | "to"> & { maxPrice?: number | null };
 
 export const matchesFilter = (teeTime: TeeTime, filter: Filter, now: Now): boolean => {
   if (teeTime.holes !== filter.holes) return false;
   if (teeTime.availablePlayers < filter.players) return false;
+  // A price limit also hides times with no listed price: we can't say they fit.
+  if (filter.maxPrice != null && (teeTime.price === undefined || teeTime.price > filter.maxPrice)) {
+    return false;
+  }
   const minutes = minutesOfDay(teeTime.time);
   if (minutes < filter.from * 60 || minutes > filter.to * 60) return false;
   // Hide times that have already gone by.
@@ -60,12 +64,31 @@ export const buildResults = (
   days: Record<string, CourseDay[] | undefined>,
   search: Search,
   now: Now,
-  location?: Coordinates | null
+  location?: Coordinates | null,
+  favoriteIds: string[] = []
 ): Results => {
   const info = new Map<string, CourseInfo>();
   const matches = new Map<string, TeeTime[]>();
   const failedIds = new Set<string>();
   const countsByDate: Record<string, number> = {};
+  const favorites = new Set(favoriteIds);
+
+  const distanceTo = (course: CourseInfo): number | undefined =>
+    location && course.coordinates
+      ? haversineDistance(location, course.coordinates)
+      : undefined;
+
+  /** The filters that rule a whole course in or out. */
+  const wanted = (course: CourseInfo): boolean => {
+    if (search.range && !course.hasRange) return false;
+    if (search.favorites && !favorites.has(course.id)) return false;
+    // Until we know where the person is, a distance limit can't rule anything out.
+    if (search.within !== null && location) {
+      const distance = distanceTo(course);
+      if (distance === undefined || distance > search.within) return false;
+    }
+    return true;
+  };
 
   search.dates.forEach((date) => {
     const courses = days[date];
@@ -75,18 +98,13 @@ export const buildResults = (
       info.set(course.id, toInfo(course));
       if (course.type !== "live") return;
       if (course.failed) failedIds.add(course.id);
-      if (search.range && !course.hasRange) return;
+      if (!wanted(course)) return;
       const matching = course.teeTimes.filter((teeTime) => matchesFilter(teeTime, search, now));
       countsByDate[date] += matching.length;
       if (search.day && search.day !== date) return;
       if (matching.length) matches.set(course.id, [...(matches.get(course.id) ?? []), ...matching]);
     });
   });
-
-  const distanceTo = (course: CourseInfo): number | undefined =>
-    location && course.coordinates
-      ? haversineDistance(location, course.coordinates)
-      : undefined;
 
   const courses: CourseResult[] = [...matches.entries()].map(([id, teeTimes]) => {
     const course = info.get(id)!;
@@ -102,7 +120,6 @@ export const buildResults = (
   });
 
   const byName = (a: CourseInfo, b: CourseInfo) => a.name.localeCompare(b.name);
-  const wanted = (course: CourseInfo) => !search.range || course.hasRange;
   const all = [...info.values()].filter(wanted);
 
   return {

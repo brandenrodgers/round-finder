@@ -16,6 +16,11 @@ export const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
   { value: "name", label: "Name" },
 ];
 
+/** Choices offered for the price and distance filters. Any positive whole number is accepted in a URL. */
+export const PRICE_OPTIONS = [20, 30, 40, 50, 75];
+export const DISTANCE_OPTIONS = [5, 10, 15, 25, 40];
+const MAX_LIMIT = 500;
+
 /** The parts of a search worth remembering between visits. */
 export type Preferences = {
   holes: Holes;
@@ -25,6 +30,12 @@ export type Preferences = {
   to: number;
   /** Only courses with a driving range. */
   range: boolean;
+  /** Only tee times at or under this green fee, in dollars. Null means any price. */
+  maxPrice: number | null;
+  /** Only courses within this many miles, once the person's location is known. */
+  within: number | null;
+  /** Only courses the person has marked as a favorite. */
+  favorites: boolean;
   sort: SortBy;
 };
 
@@ -42,8 +53,17 @@ export const DEFAULT_PREFERENCES: Preferences = {
   from: 7,
   to: 11,
   range: false,
+  maxPrice: null,
+  within: null,
+  favorites: false,
   sort: "recommended",
 };
+
+/** The optional filters, all switched off. */
+export const NO_FILTERS = { range: false, maxPrice: null, within: null, favorites: false } as const;
+
+export const hasFilters = (search: Pick<Preferences, keyof typeof NO_FILTERS>): boolean =>
+  search.range || search.favorites || search.maxPrice !== null || search.within !== null;
 
 const isSort = (value: unknown): value is SortBy =>
   SORT_OPTIONS.some((option) => option.value === value);
@@ -54,6 +74,16 @@ const toHour = (value: unknown): number | null => {
     ? n
     : null;
 };
+
+/** A missing value keeps the fallback; anything present but unusable means "no limit". */
+const toLimit = (value: unknown, fallback: number | null): number | null => {
+  if (value === undefined || value === null) return fallback;
+  const n = Number(value);
+  return value !== "" && Number.isFinite(n) && n > 0 && n <= MAX_LIMIT ? Math.round(n) : null;
+};
+
+const toFlag = (value: unknown, fallback: boolean): boolean =>
+  value === undefined || value === null ? fallback : value === true || value === "1";
 
 /** Validate anything (stored JSON, query values) into usable preferences. */
 export const parsePreferences = (
@@ -71,10 +101,10 @@ export const parsePreferences = (
     players: players >= 1 && players <= 4 && Number.isInteger(players) ? (players as Players) : fallback.players,
     from,
     to,
-    range:
-      input.range === undefined || input.range === null
-        ? fallback.range
-        : input.range === true || input.range === "1",
+    range: toFlag(input.range, fallback.range),
+    maxPrice: toLimit(input.maxPrice, fallback.maxPrice),
+    within: toLimit(input.within, fallback.within),
+    favorites: toFlag(input.favorites, fallback.favorites),
     sort: isSort(input.sort) ? input.sort : fallback.sort,
   };
 };
@@ -102,9 +132,11 @@ export const parseSearch = (
   const dates = cleanDates((params.get("dates") ?? "").split(","), today);
   const day = params.get("day");
   const query: Record<string, string | null> = {};
-  (["holes", "players", "from", "to", "range", "sort"] as const).forEach((key) => {
-    query[key] = params.get(key);
-  });
+  (["holes", "players", "from", "to", "range", "maxPrice", "within", "favorites", "sort"] as const).forEach(
+    (key) => {
+      query[key] = params.get(key);
+    }
+  );
   const resolvedDates = dates.length ? dates : [today];
   return {
     ...parsePreferences(query, preferences),
@@ -122,6 +154,9 @@ export const serializeSearch = (search: Search): string => {
   params.set("from", String(search.from));
   params.set("to", String(search.to));
   if (search.range) params.set("range", "1");
+  if (search.maxPrice !== null) params.set("maxPrice", String(search.maxPrice));
+  if (search.within !== null) params.set("within", String(search.within));
+  if (search.favorites) params.set("favorites", "1");
   if (search.sort !== DEFAULT_PREFERENCES.sort) params.set("sort", search.sort);
   if (search.day) params.set("day", search.day);
   if (search.view === "map") params.set("view", "map");
@@ -129,14 +164,17 @@ export const serializeSearch = (search: Search): string => {
   return params.toString().replace(/%2C/g, ",");
 };
 
-export const toPreferences = ({ holes, players, from, to, range, sort }: Search): Preferences => ({
+export const toPreferences = ({
   holes,
   players,
   from,
   to,
   range,
+  maxPrice,
+  within,
+  favorites,
   sort,
-});
+}: Search): Preferences => ({ holes, players, from, to, range, maxPrice, within, favorites, sort });
 
 /** The upcoming Saturday and Sunday (or what is left of this weekend). */
 export const upcomingWeekend = (today: string): string[] => {
