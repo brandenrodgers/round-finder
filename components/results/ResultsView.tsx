@@ -33,8 +33,10 @@ const CourseMapView = dynamic(() => import("./CourseMapView"), {
 /** Read by screen readers, not shown. */
 const visuallyHidden = {
   position: "absolute",
-  width: 1,
-  height: 1,
+  // Strings: in `sx` a bare 1 means 100%, which made this as wide as the page
+  // and pushed it past the right edge.
+  width: "1px",
+  height: "1px",
   overflow: "hidden",
   clipPath: "inset(50%)",
   whiteSpace: "nowrap",
