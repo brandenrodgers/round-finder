@@ -6,7 +6,7 @@ import { useKnownLocation, useLocation } from "@/hooks/useLocation";
 import { useSearch } from "@/hooks/useSearch";
 import { useTeeTimes } from "@/hooks/useTeeTimes";
 import { useWeather } from "@/hooks/useWeather";
-import { buildResults, sortResults } from "@/lib/results";
+import { buildResults, pickStandouts, sortListings, sortResults } from "@/lib/results";
 import type { Now } from "@/lib/results";
 
 /**
@@ -46,6 +46,20 @@ export const useResults = (now: Now, options: { ignoreCourseFilters?: boolean } 
     [results.courses, search.sort, orderingFavorites]
   );
 
+  // Courses with no tee times to show follow the same order as the ones with.
+  const manual = useMemo(
+    () => sortListings(results.manual, search.sort, orderingFavorites),
+    [results.manual, search.sort, orderingFavorites]
+  );
+  const unreachable = useMemo(
+    () => sortListings(results.unreachable, search.sort, orderingFavorites),
+    [results.unreachable, search.sort, orderingFavorites]
+  );
+  const standouts = useMemo(
+    () => pickStandouts(results.manual, results.courses, orderingFavorites),
+    [results.manual, results.courses, orderingFavorites]
+  );
+
   return {
     today: date,
     search,
@@ -54,6 +68,12 @@ export const useResults = (now: Now, options: { ignoreCourseFilters?: boolean } 
     results,
     /** Matching courses in display order. */
     courses,
+    /** Courses whose booking sites can't be read, in display order. */
+    manual,
+    /** Courses whose booking sites failed just now, in display order. */
+    unreachable,
+    /** The unreadable courses worth pointing out above the results. */
+    standouts,
     loaded,
     loadingDates,
     errorDates,

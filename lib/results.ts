@@ -10,23 +10,29 @@ import type {
   TeeTime,
 } from "./types.ts";
 
-export type CourseResult = {
+/** A course and how far away it is: all we know about one we have no times for. */
+export type CourseListing = {
   course: CourseInfo;
+  /** Miles from the person, when their location is known. */
+  distance?: number;
+};
+
+export type CourseResult = CourseListing & {
   /** Matching tee times, ordered by date then time. */
   teeTimes: TeeTime[];
   /** Lowest green fee among the matching tee times. */
   minPrice?: number;
-  /** Miles from the person, when their location is known. */
-  distance?: number;
 };
 
 export type Results = {
   /** Courses with at least one matching tee time. */
   courses: CourseResult[];
   /** Courses whose booking sites can't be read. */
-  manual: CourseInfo[];
+  manual: CourseListing[];
   /** Live courses whose booking site failed for at least one searched date. */
-  unreachable: CourseInfo[];
+  unreachable: CourseListing[];
+  /** The searched dates on which one of those sites failed, for trying again. */
+  unreachableDates: string[];
   /** Matching tee times per searched date, ignoring the single-day filter. */
   countsByDate: Record<string, number>;
   totalTeeTimes: number;
@@ -70,6 +76,7 @@ export const buildResults = (
   const info = new Map<string, CourseInfo>();
   const matches = new Map<string, TeeTime[]>();
   const failedIds = new Set<string>();
+  const failedDates = new Set<string>();
   const countsByDate: Record<string, number> = {};
   const favorites = new Set(favoriteIds);
 
@@ -97,8 +104,11 @@ export const buildResults = (
     courses.forEach((course) => {
       info.set(course.id, toInfo(course));
       if (course.type !== "live") return;
-      if (course.failed) failedIds.add(course.id);
       if (!wanted(course)) return;
+      if (course.failed) {
+        failedIds.add(course.id);
+        failedDates.add(date);
+      }
       const matching = course.teeTimes.filter((teeTime) => matchesFilter(teeTime, search, now));
       countsByDate[date] += matching.length;
       if (search.day && search.day !== date) return;
@@ -120,12 +130,14 @@ export const buildResults = (
   });
 
   const byName = (a: CourseInfo, b: CourseInfo) => a.name.localeCompare(b.name);
-  const all = [...info.values()].filter(wanted);
+  const all = [...info.values()].filter(wanted).sort(byName);
+  const toListing = (course: CourseInfo): CourseListing => ({ course, distance: distanceTo(course) });
 
   return {
     courses,
-    manual: all.filter((course) => course.type === "manual").sort(byName),
-    unreachable: all.filter((course) => failedIds.has(course.id)).sort(byName),
+    manual: all.filter((course) => course.type === "manual").map(toListing),
+    unreachable: all.filter((course) => failedIds.has(course.id)).map(toListing),
+    unreachableDates: search.dates.filter((date) => failedDates.has(date)),
     countsByDate,
     totalTeeTimes: courses.reduce((sum, result) => sum + result.teeTimes.length, 0),
   };
@@ -139,25 +151,28 @@ const ascending = (a: number | undefined, b: number | undefined): number => {
   return a - b;
 };
 
-export const sortResults = (
-  results: CourseResult[],
+type Sortable = CourseListing & { minPrice?: number };
+
+/** Order courses, with or without tee times, the way the sort menu asks. */
+export const sortResults = <T extends Sortable>(
+  results: T[],
   sort: SortBy,
   favoriteIds: string[] = []
-): CourseResult[] => {
+): T[] => {
   const favorites = new Set(favoriteIds);
-  const byName = (a: CourseResult, b: CourseResult) =>
-    a.course.name.localeCompare(b.course.name);
-  const byRank = (a: CourseResult, b: CourseResult) => b.course.rank - a.course.rank;
-  const byDistance = (a: CourseResult, b: CourseResult) => ascending(a.distance, b.distance);
+  const byName = (a: T, b: T) => a.course.name.localeCompare(b.course.name);
+  const byRank = (a: T, b: T) => b.course.rank - a.course.rank;
+  const byDistance = (a: T, b: T) => ascending(a.distance, b.distance);
+  // Favorites first, then the best courses, nearest first among equals.
+  const recommended = [
+    (a: T, b: T) => Number(favorites.has(b.course.id)) - Number(favorites.has(a.course.id)),
+    byRank,
+    byDistance,
+    byName,
+  ];
 
-  const comparators: Record<SortBy, Array<(a: CourseResult, b: CourseResult) => number>> = {
-    // Favorites first, then the best courses, nearest first among equals.
-    recommended: [
-      (a, b) => Number(favorites.has(b.course.id)) - Number(favorites.has(a.course.id)),
-      byRank,
-      byDistance,
-      byName,
-    ],
+  const comparators: Record<SortBy, Array<(a: T, b: T) => number>> = {
+    recommended,
     distance: [byDistance, byName],
     price: [(a, b) => ascending(a.minPrice, b.minPrice), byName],
     quality: [byRank, byName],
@@ -171,6 +186,52 @@ export const sortResults = (
     }
     return 0;
   });
+};
+
+/** Order courses we have no tee times for. They have no prices, so that sort means recommended. */
+export const sortListings = (
+  listings: CourseListing[],
+  sort: SortBy,
+  favoriteIds: string[] = []
+): CourseListing[] => sortResults(listings, sort === "price" ? "recommended" : sort, favoriteIds);
+
+/** Why a course we can't read is worth pointing out. */
+export type StandoutReason = "favorite" | "best" | "closer";
+export type Standout = CourseListing & { reason: StandoutReason };
+
+/** "Great" and up, the same line the rank badge draws. */
+const STANDOUT_RANK = 7;
+
+/**
+ * The few unreadable courses worth a mention next to the real results: someone's
+ * favorites, and well-rated courses that no course with tee times matches. A
+ * course with times matches one without when it is rated at least as highly and,
+ * where we know both distances, is no farther away.
+ */
+export const pickStandouts = (
+  manual: CourseListing[],
+  courses: CourseResult[],
+  favoriteIds: string[] = [],
+  limit = 2
+): Standout[] => {
+  const favorites = new Set(favoriteIds);
+
+  const reasonFor = (listing: CourseListing): StandoutReason | null => {
+    if (favorites.has(listing.course.id)) return "favorite";
+    if (listing.course.rank < STANDOUT_RANK) return null;
+    const asGood = courses.filter((result) => result.course.rank >= listing.course.rank);
+    if (!asGood.length) return "best";
+    const { distance } = listing;
+    if (distance === undefined) return null;
+    const matched = asGood.some((result) => result.distance === undefined || result.distance <= distance);
+    return matched ? null : "closer";
+  };
+
+  const standouts = manual.flatMap((listing) => {
+    const reason = reasonFor(listing);
+    return reason ? [{ ...listing, reason }] : [];
+  });
+  return sortResults(standouts, "recommended", favoriteIds).slice(0, limit);
 };
 
 /** Group tee times by date, preserving order. */

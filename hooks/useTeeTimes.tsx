@@ -9,7 +9,8 @@ type DayState =
 
 type TeeTimesContext = {
   days: Record<string, DayState | undefined>;
-  load: (date: string, force?: boolean) => void;
+  /** Settles once the date's answer (or failure) is in. */
+  load: (date: string, force?: boolean) => Promise<void>;
 };
 
 const Context = createContext<TeeTimesContext | null>(null);
@@ -24,20 +25,20 @@ const STALE_MS = 5 * 60_000;
 export function TeeTimesProvider({ children }: { children: React.ReactNode }) {
   const [days, setDays] = useState<Record<string, DayState | undefined>>({});
   const daysRef = useRef(days);
-  const inFlight = useRef(new Set<string>());
+  const inFlight = useRef(new Map<string, Promise<void>>());
 
   useEffect(() => {
     daysRef.current = days;
   }, [days]);
 
   const load = useCallback((date: string, force = false) => {
-    if (inFlight.current.has(date)) return;
+    const pending = inFlight.current.get(date);
+    if (pending) return pending;
     const existing = daysRef.current[date];
     const fresh = existing?.status === "ready" && Date.now() - existing.fetchedAt < STALE_MS;
-    if (fresh && !force) return;
+    if (fresh && !force) return Promise.resolve();
 
-    inFlight.current.add(date);
-    fetch(`/api/tee-times?date=${date}`)
+    const request = fetch(`/api/tee-times?date=${date}`)
       .then((resp) => {
         if (!resp.ok) throw new Error(`Tee times request failed: ${resp.status}`);
         return resp.json() as Promise<TeeTimesResponse>;
@@ -56,6 +57,8 @@ export function TeeTimesProvider({ children }: { children: React.ReactNode }) {
           );
         });
       });
+    inFlight.current.set(date, request);
+    return request;
   }, []);
 
   const value = useMemo(() => ({ days, load }), [days, load]);
@@ -69,7 +72,7 @@ export const useTeeTimes = (dates: string[]) => {
   const key = dates.join(",");
 
   useEffect(() => {
-    key.split(",").forEach((date) => load(date));
+    key.split(",").forEach((date) => void load(date));
   }, [key, load]);
 
   return useMemo(() => {

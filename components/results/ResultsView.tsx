@@ -21,6 +21,8 @@ import DayTabs from "./DayTabs";
 import FilterBar from "./FilterBar";
 import OtherCourses from "./OtherCourses";
 import ResultsToolbar from "./ResultsToolbar";
+import Standouts from "./Standouts";
+import UnreachableNotice from "./UnreachableNotice";
 import { useResults } from "./useResults";
 
 const CourseMapView = dynamic(() => import("./CourseMapView"), {
@@ -145,6 +147,9 @@ function Results({ now }: { now: Now }) {
     hrefFor,
     results,
     courses,
+    manual,
+    unreachable,
+    standouts,
     loadingDates,
     errorDates,
     retry,
@@ -157,6 +162,9 @@ function Results({ now }: { now: Now }) {
   const allFailed = errorDates.length === search.dates.length;
   const stillLoading = loadingDates.length > 0;
   const shownDates = search.day ? [search.day] : search.dates;
+  /** Booking sites open on this date when only one day is showing. */
+  const linkDate = shownDates.length === 1 ? shownDates[0] : undefined;
+  const empty = courses.length === 0 && !stillLoading;
 
   return (
     <>
@@ -170,7 +178,7 @@ function Results({ now }: { now: Now }) {
               "Checking every course…"
             ) : allFailed ? (
               "Couldn't load tee times"
-            ) : courses.length === 0 && !stillLoading ? (
+            ) : empty ? (
               "No tee times found"
             ) : (
               <>
@@ -242,9 +250,16 @@ function Results({ now }: { now: Now }) {
           </Box>
         )}
 
+        {/* Waits for every day: what stands out depends on the full results. With
+            no results, the courses to check are the next thing on the page anyway,
+            and the map already marks them. */}
+        {!stillLoading && !allFailed && !empty && search.view !== "map" && (
+          <Standouts standouts={standouts} date={linkDate} />
+        )}
+
         {allLoading ? (
           <CardSkeletons />
-        ) : allFailed ? null : courses.length === 0 && !stillLoading ? (
+        ) : allFailed ? null : empty ? (
           <EmptyState
             filtered={hasFilters(search)}
             noFavorites={search.favorites && favorites.length === 0}
@@ -258,6 +273,9 @@ function Results({ now }: { now: Now }) {
         ) : search.view === "map" ? (
           <CourseMapView
             courses={courses}
+            manual={manual}
+            unreachable={unreachable}
+            date={linkDate}
             coords={location.coords}
             hrefFor={(courseId) => hrefFor(`/tee-times/${courseId}`)}
           />
@@ -279,12 +297,14 @@ function Results({ now }: { now: Now }) {
         )}
 
         {!allLoading && !allFailed && (
-          <OtherCourses
-            manual={results.manual}
-            unreachable={results.unreachable}
-            date={shownDates.length === 1 ? shownDates[0] : undefined}
-            coords={location.coords}
-          />
+          <>
+            <UnreachableNotice
+              courses={unreachable}
+              date={linkDate}
+              onRetry={() => Promise.all(results.unreachableDates.map(retry))}
+            />
+            <OtherCourses courses={manual} date={linkDate} />
+          </>
         )}
       </PageBody>
       </ViewTransition>
