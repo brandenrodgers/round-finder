@@ -1,24 +1,16 @@
-import { makeChronogolfHandler } from "../chronogolfApi.ts";
+import { makeManualHandler } from "../manualApi.ts";
 
-const ID = "whipPoorWill";
-const NAME = "Whip-Poor-Will Golf Club";
-const IMAGE =
-  "https://cdn2.chronogolf.com/v03m7e1k48cj5fyrybmmziwuoogt";
-const RANK = 5;
-
-const CLUB_ID = 9834;
-const COURSE_ID = 11274;
-const AFFILIATION_TYPE_ID = 40158;
-
-export default makeChronogolfHandler({
-  clubId: CLUB_ID,
-  courseId: COURSE_ID,
-  affiliationTypeId: AFFILIATION_TYPE_ID,
+// Whip-Poor-Will books through Chronogolf, whose firewall turns away requests
+// from the servers this runs on (a Cloudflare 403), so the course is listed as
+// link-only. The Chronogolf adapter this used is in git history
+// (lib/chronogolfApi.ts; clubId 9834, courseId 11274, affiliationTypeId 40158)
+// if that ever changes.
+export default makeManualHandler({
+  id: "whipPoorWill",
+  name: "Whip-Poor-Will Golf Club",
   bookLink: "https://www.chronogolf.com/club/whip-poor-will-golf-course",
-  image: IMAGE,
-  id: ID,
-  name: NAME,
-  rank: RANK,
+  image: "https://cdn2.chronogolf.com/v03m7e1k48cj5fyrybmmziwuoogt",
+  rank: 5,
   coordinates: { lat: 42.7897, lng: -71.4291 },
   location: "Hudson, NH",
   nineHoleOnly: true,

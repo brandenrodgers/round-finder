@@ -76,10 +76,9 @@ Every course is one small file in `lib/courseHandlers/`, registered in `lib/cour
 |---|---|---|---|
 | TeeItUp / PHX (`*.book.teeitup.golf`) | `makePHXHandler` | Yes, as a range across rates | Fees arrive in cents; times in UTC |
 | ForeUp (`foreupsoftware.com`) | `makeForeupsoftwareHandler` | Yes | Separate 9- and 18-hole fees and spots |
-| Chronogolf (`chronogolf.com`) | `makeChronogolfHandler` | 18 holes only (9 at a nine-hole course) | Doesn't report open spots |
 | Anything else | `makeManualHandler` | No | Listed under "More courses nearby" with a link out |
 
-Courses on **CPS Golf** (`*.cps.golf`) and **Tenfore** are link-only: both sites reject requests that don't come from their own web apps, and working around that isn't something this project does. Courses on Teesnap, Club Caddie, GolfRev, and Quick18 are link-only because there is no adapter for those platforms.
+Courses on **CPS Golf** (`*.cps.golf`), **Tenfore** and **Chronogolf** are link-only. CPS Golf and Tenfore reject requests that don't come from their own web apps, and Chronogolf's firewall turns away requests from the servers this runs on. Working around either isn't something this project does. Courses on Teesnap, Club Caddie, GolfRev, and Quick18 are link-only because there is no adapter for those platforms.
 
 Some ForeUp courses (Hoodkroft, Ould Newbury, Pembroke) are link-only for a different reason: they switch online booking off for the winter, which hides the ids a live handler needs. Once they reopen, the ids can be read from the booking page and the course moved to a live handler.
 
@@ -109,7 +108,6 @@ To find a course's ids:
 
 - **TeeItUp**: the alias is the first part of the booking site's address (`my-golf-course.book.teeitup.golf`). Requesting `https://phx-api-be-east-1b.kenna.io/facilities` with the header `X-Be-Alias: <alias>` returns the facility id.
 - **ForeUp**: the booking id is in the page URL (`/booking/<bookingId>/...`). The page source defines `SCHEDULES`, which lists each schedule's `teesheet_id` (the schedule id) and its booking classes; use the public one.
-- **Chronogolf**: `https://www.chronogolf.com/private_api/clubs/<slug or id>` returns the club id and the default `affiliation_type_id`, and `/marketplace/clubs/<id>/courses` lists course ids.
 
 Coordinates should be the course itself, not the middle of its town: distances, the distance filter, and the course's forecast all use them.
 
@@ -171,7 +169,7 @@ components/
 hooks/                        URL search state, localStorage, location, data fetching
 lib/
   courseHandlers/             One file per course
-  phxApi.ts, foreupsoftwareApi.ts, chronogolfApi.ts, manualApi.ts
+  phxApi.ts, foreupsoftwareApi.ts, manualApi.ts
                               Platform adapters: fetch + normalize
   teeTimesService.ts          Fans out to every course, with caching
   dates.ts                    Course-local dates and times

@@ -22,7 +22,7 @@ Check the booking link (if provided) against these supported platforms:
 |----------|-------------|--------------|
 | ForeUp | `foreupsoftware.com` | LIVE — `makeForeupsoftwareHandler` |
 | TeeItUp / PHX | `*.book.teeitup.golf` or `kenna.io` | LIVE — `makePHXHandler` |
-| Chronogolf | `chronogolf.com` | LIVE — `makeChronogolfHandler` |
+| Chronogolf | `chronogolf.com` | MANUAL — `makeManualHandler` |
 | CPS Golf | `*.cps.golf` | MANUAL — `makeManualHandler` |
 | No link or other | anything else | MANUAL — `makeManualHandler` |
 
@@ -34,7 +34,7 @@ If no booking link is provided, or if the platform is unrecognized, use a manual
 
 **For TeeItUp/PHX URLs**, try to extract `facilityId` and `facilityAlias` from the URL (e.g. `{facilityAlias}.book.teeitup.golf/?course={facilityId}`). If the id is missing, request `https://phx-api-be-east-1b.kenna.io/facilities` with the header `X-Be-Alias: {facilityAlias}`; the response lists it. If you can't extract them, use a manual handler.
 
-**For Chronogolf URLs**, `https://www.chronogolf.com/private_api/clubs/{slug or id}` returns the `clubId` and the default `affiliation_type_id`, and `https://www.chronogolf.com/marketplace/clubs/{clubId}/courses` lists the `courseId` and its hole count. Pass `clubId`, `courseId`, `affiliationTypeId` and the club's `bookLink` to `makeChronogolfHandler`, and set `nineHoleOnly: true` for a nine-hole course. See `lib/courseHandlers/sassamonTrace.ts`.
+**For Chronogolf URLs**, use a manual handler: Chronogolf's firewall turns away requests from the servers the app runs on, so its tee times can't be read. See `lib/courseHandlers/sassamonTrace.ts`.
 
 ---
 
