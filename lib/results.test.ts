@@ -56,6 +56,10 @@ test("matchesFilter checks holes, group size and the time window inclusively", (
   assert.equal(matchesFilter(teeTime(SAT, 6), filter, NOW), false);
   assert.equal(matchesFilter(teeTime(SAT, 8, { holes: 9 }), filter, NOW), false);
   assert.equal(matchesFilter(teeTime(SAT, 8, { availablePlayers: 1 }), filter, NOW), false);
+  // A slot that only takes groups is hidden from anyone with fewer players.
+  assert.equal(matchesFilter(teeTime(SAT, 8, { minPlayers: 2 }), filter, NOW), true);
+  assert.equal(matchesFilter(teeTime(SAT, 8, { minPlayers: 3 }), filter, NOW), false);
+  assert.equal(matchesFilter(teeTime(SAT, 8, { minPlayers: 2 }), { ...filter, players: 1 }, NOW), false);
 });
 
 test("matchesFilter hides times that have already passed today", () => {

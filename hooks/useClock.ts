@@ -31,8 +31,3 @@ export const useClock = (): Now | null => {
   const [hours, minutes] = time.split(":").map(Number);
   return { date, hours, minutes };
 };
-
-export const useToday = (): string | null => {
-  const value = useSyncExternalStore(subscribe, snapshot, () => null);
-  return value ? value.slice(0, 10) : null;
-};

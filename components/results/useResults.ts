@@ -17,7 +17,7 @@ import type { Now } from "@/lib/results";
  * price limit still applies, since it picks tee times.
  */
 export const useResults = (now: Now, options: { ignoreCourseFilters?: boolean } = {}) => {
-  const { search, update, hrefFor } = useSearch(now.date);
+  const { search, update, hrefFor } = useSearch(now);
   const { loaded, loadingDates, errorDates, retry } = useTeeTimes(search.dates);
   const location = useLocation();
   useKnownLocation();

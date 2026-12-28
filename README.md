@@ -9,8 +9,14 @@ The app reads availability from the booking platforms the courses already use, n
 1. The home page collects a search: one or more days (up to 5 of the next 14), 9 or 18 holes, group size, and a tee-off time window.
 2. The search lives in the URL (`/tee-times?dates=2026-04-18,2026-04-19&holes=18&players=2&from=7&to=11`), so results can be refreshed, bookmarked, and shared.
 3. The results page calls `/api/tee-times?date=YYYY-MM-DD` once per day. That route asks every live course in parallel, with an 8-second timeout per course, and returns normalized tee times. Days load independently and appear as they arrive.
+
+   A course counts as failed, and is listed as one to check directly, when its booking site times out, errors, or sends something that isn't a tee sheet (a block page, a changed format). Read as an empty tee sheet, that last case would make the course look fully booked. ForeUp's bare `false` is the exception: it is what a course that isn't taking bookings online sends.
 4. Filtering, sorting, and grouping happen in the browser (`lib/results.ts`), so changing the filters doesn't refetch.
 5. Clicking a tee time opens the course's own booking site.
+
+A search nobody has filled in yet starts from the last one, adjusted so it can still find something (`startingDates` and `startingWindow` in `lib/search.ts`). When it is for today alone and the saved time window is already over, the window becomes the rest of today; once the latest tee-off hour has passed, it starts on tomorrow. This covers the home page and results URLs that leave out the window or the days. A window written in the URL or picked by hand is never changed, and an adjusted one isn't saved as the visitor's preference from the home page.
+
+Tee times are matched to the group size both ways: a slot needs enough open spots, and the group needs to be big enough for it. Courses close some slots to singles (often whole weekend mornings), which TeeItUp reports as the rates' `allowedPlayers` and ForeUp as `allowed_group_sizes`; that becomes `minPlayers` on a tee time, and smaller groups don't see it.
 
 ### Filters
 
@@ -44,6 +50,8 @@ All three use `SITE_URL` in `lib/site.ts`, which is the `www` address, since the
 ### Caching
 
 `/api/tee-times` responses are cached at the CDN for 5 minutes (`s-maxage`), so most searches never touch the booking sites. If any course fails, the response is cached for only 60 seconds so it is retried soon. A small in-memory cache in `lib/teeTimesService.ts` covers local development and collapses concurrent identical requests.
+
+In the browser, tee times are kept while someone moves between the results pages, and fetched again once they are 5 minutes old: on the next navigation, or when the visitor comes back to the tab (`visibilitychange` in `hooks/useTeeTimes.tsx`), which is usually just after booking in another one.
 
 The API only accepts real dates from today to 30 days out, which bounds both the cache and the load a caller can put on the booking sites.
 

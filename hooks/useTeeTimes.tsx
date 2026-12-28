@@ -72,7 +72,15 @@ export const useTeeTimes = (dates: string[]) => {
   const key = dates.join(",");
 
   useEffect(() => {
-    key.split(",").forEach((date) => void load(date));
+    const loadAll = () => key.split(",").forEach((date) => void load(date));
+    loadAll();
+    // Tee times get taken while someone is away, most often booking one in
+    // another tab. Check again when they come back; `load` skips what is fresh.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadAll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [key, load]);
 
   return useMemo(() => {

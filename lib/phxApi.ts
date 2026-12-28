@@ -5,6 +5,8 @@ import type { CourseOptions, Holes, LiveHandler, TeeTime } from "./types.ts";
 // PHX / TeeItUp response (only the fields we read)
 export type PHXRate = {
   holes: number;
+  /** The group sizes this rate can be booked for, e.g. [2, 3, 4]. */
+  allowedPlayers?: number[];
   /** Fees are integer cents. A rate carries a walking fee, a cart fee, or both. */
   greenFeeWalking?: number;
   greenFeeCart?: number;
@@ -15,6 +17,8 @@ export type PHXTeeTime = {
   teetime: string;
   backNine: boolean;
   rates: PHXRate[];
+  /** The smallest group the slot can be booked for. */
+  minPlayers?: number;
   maxPlayers: number;
 };
 
@@ -39,9 +43,32 @@ const feeRange = (
   return max > min ? { price: min, priceMax: max } : { price: min };
 };
 
+/**
+ * The smallest group that can book a slot for this many holes, when it is more
+ * than one. The rates say so for each hole count; the slot's own figure covers
+ * a rate that doesn't.
+ */
+const minGroup = (teeTime: PHXTeeTime, holes: Holes): Pick<TeeTime, "minPlayers"> => {
+  const sizes = (teeTime.rates ?? [])
+    .filter((rate) => rate.holes === holes)
+    .flatMap((rate) => (Array.isArray(rate.allowedPlayers) ? rate.allowedPlayers : []))
+    .filter((size) => Number.isInteger(size) && size > 0);
+  const min = sizes.length ? Math.min(...sizes) : teeTime.minPlayers;
+  return typeof min === "number" && min > 1 ? { minPlayers: min } : {};
+};
+
+/**
+ * Throws on a reply that isn't a tee sheet (a block page, an error, a changed
+ * format), so the course is reported as unreachable. Read as an empty sheet it
+ * would look fully booked, and nobody would know to check the course's site.
+ */
 export const formatPHXResponse = (resp: PHXResponse, date: string): TeeTime[] => {
   const result: TeeTime[] = [];
-  const teeTimes = Array.isArray(resp) ? resp[0]?.teetimes ?? [] : [];
+  // A closed course still answers with one entry holding an empty list.
+  const unreadable =
+    !Array.isArray(resp) || (resp.length > 0 && !Array.isArray(resp[0]?.teetimes));
+  if (unreadable) throw new Error("TeeItUp sent something other than a tee sheet");
+  const teeTimes = resp[0]?.teetimes ?? [];
 
   teeTimes.forEach((teeTime) => {
     const time = parseClockTime(teeTime.teetime);
@@ -54,6 +81,7 @@ export const formatPHXResponse = (resp: PHXResponse, date: string): TeeTime[] =>
         time,
         holes,
         availablePlayers: teeTime.maxPlayers,
+        ...minGroup(teeTime, holes),
         startSide: teeTime.backNine ? "back" : "front",
         ...feeRange(rates, holes),
       });

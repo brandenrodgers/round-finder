@@ -8,6 +8,8 @@ import {
   parsePreferences,
   parseSearch,
   serializeSearch,
+  startingDates,
+  startingWindow,
   upcomingWeekend,
 } from "./search.ts";
 
@@ -64,6 +66,55 @@ test("parseSearch falls back to preferences and today", () => {
   const prefs = { ...DEFAULT_PREFERENCES, holes: 18 as const, players: 2 as const, sort: "distance" as const };
   const search = parseSearch(new URLSearchParams(""), prefs, TODAY);
   assert.deepEqual(search, { ...prefs, dates: [TODAY], day: null, view: "list" });
+});
+
+test("a search for today doesn't start with a window that is already over", () => {
+  const saved = { from: 7, to: 11 };
+  const at = (hours: number) => ({ date: TODAY, hours });
+  // Still time left in the saved window: keep it.
+  assert.deepEqual(startingWindow([TODAY], saved, at(10)), saved);
+  // Over: the rest of today instead.
+  assert.deepEqual(startingWindow([TODAY], saved, at(11)), { from: 11, to: 20 });
+  assert.deepEqual(startingWindow([TODAY], saved, at(14)), { from: 14, to: 20 });
+  // The two ends always stay an hour apart.
+  assert.deepEqual(startingWindow([TODAY], { from: 12, to: 20 }, at(22)), { from: 19, to: 20 });
+  // Other days, and searches that include another day, can still use it.
+  assert.deepEqual(startingWindow(["2026-04-16"], saved, at(14)), saved);
+  assert.deepEqual(startingWindow([TODAY, "2026-04-16"], saved, at(14)), saved);
+});
+
+test("a search starts tomorrow once today's tee times are over", () => {
+  assert.deepEqual(startingDates({ date: TODAY, hours: 19 }), [TODAY]);
+  assert.deepEqual(startingDates({ date: TODAY, hours: 20 }), ["2026-04-16"]);
+  assert.deepEqual(startingDates({ date: "2026-04-30", hours: 23 }), ["2026-05-01"]);
+});
+
+test("parseSearch with the hour fills in a search that can still find something", () => {
+  const bare = new URLSearchParams("");
+  // Mid-afternoon with a morning window saved: the rest of today.
+  assert.deepEqual(parseSearch(bare, DEFAULT_PREFERENCES, TODAY, 14), {
+    ...DEFAULT_PREFERENCES,
+    from: 14,
+    to: 20,
+    dates: [TODAY],
+    day: null,
+    view: "list",
+  });
+  // The morning window is still open: nothing changes.
+  assert.deepEqual(parseSearch(bare, DEFAULT_PREFERENCES, TODAY, 8), parseSearch(bare, DEFAULT_PREFERENCES, TODAY));
+  // Late at night: tomorrow, with the saved window.
+  assert.deepEqual(parseSearch(bare, DEFAULT_PREFERENCES, TODAY, 21), {
+    ...DEFAULT_PREFERENCES,
+    dates: ["2026-04-16"],
+    day: null,
+    view: "list",
+  });
+  // A window in the URL was chosen by someone, so it stays even when it is over.
+  const chosen = parseSearch(new URLSearchParams(`dates=${TODAY}&from=7&to=11`), DEFAULT_PREFERENCES, TODAY, 14);
+  assert.deepEqual([chosen.from, chosen.to], [7, 11]);
+  // A day in the URL with no window, as in the link from a shared tee time.
+  const dayOnly = parseSearch(new URLSearchParams(`dates=${TODAY}&holes=18`), DEFAULT_PREFERENCES, TODAY, 14);
+  assert.deepEqual([dayOnly.holes, dayOnly.from, dayOnly.to], [18, 14, 20]);
 });
 
 test("parseSearch ignores junk instead of failing", () => {

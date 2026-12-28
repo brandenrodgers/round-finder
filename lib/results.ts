@@ -45,6 +45,8 @@ type Filter = Pick<Search, "holes" | "players" | "from" | "to"> & { maxPrice?: n
 export const matchesFilter = (teeTime: TeeTime, filter: Filter, now: Now): boolean => {
   if (teeTime.holes !== filter.holes) return false;
   if (teeTime.availablePlayers < filter.players) return false;
+  // Some slots only take groups, so a smaller party can't book them.
+  if (filter.players < (teeTime.minPlayers ?? 1)) return false;
   // A price limit also hides times with no listed price: we can't say they fit.
   if (filter.maxPrice != null && (teeTime.price === undefined || teeTime.price > filter.maxPrice)) {
     return false;

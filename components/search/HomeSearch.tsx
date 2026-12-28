@@ -6,36 +6,50 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import SearchIcon from "@mui/icons-material/Search";
 import { preferencesStore } from "@/hooks/preferences";
-import { useToday } from "@/hooks/useClock";
-import { cleanDates, serializeSearch } from "@/lib/search";
+import { useClock } from "@/hooks/useClock";
+import { cleanDates, serializeSearch, startingDates, startingWindow } from "@/lib/search";
 import SearchFields from "./SearchFields";
 import type { SearchDraft } from "./SearchFields";
 
-/** The search card on the home page. Starts from whatever the person searched last time. */
+/**
+ * The search card on the home page. Starts from whatever the person searched
+ * last time, adjusted so that it can still find something at this hour.
+ */
 export default function HomeSearch() {
   const router = useRouter();
-  const today = useToday();
+  const now = useClock();
+  const today = now?.date ?? null;
   const preferences = preferencesStore.useValue();
   const [changes, setChanges] = useState<Partial<SearchDraft>>({});
   const [submitting, setSubmitting] = useState(false);
 
+  // Until a day or a window is picked by hand, both follow the clock: tomorrow
+  // once today is over, and the rest of today once the saved window has passed.
+  const dates = changes.dates ?? (now ? startingDates(now) : []);
   const draft: SearchDraft = {
-    dates: today ? [today] : [],
+    dates,
     holes: preferences.holes,
     players: preferences.players,
-    from: preferences.from,
-    to: preferences.to,
+    ...(now ? startingWindow(dates, preferences, now) : { from: preferences.from, to: preferences.to }),
     ...changes,
   };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!today) return;
-    const dates = cleanDates(draft.dates, today);
+    if (!now || !today) return;
+    const cleaned = cleanDates(draft.dates, today);
     // Saved filters (price, distance, favorites, driving range) carry over too;
     // the results page shows which are on.
-    const next = { ...preferences, ...draft, dates: dates.length ? dates : [today] };
-    preferencesStore.write({ ...preferences, holes: next.holes, players: next.players, from: next.from, to: next.to });
+    const next = { ...preferences, ...draft, dates: cleaned.length ? cleaned : startingDates(now) };
+    preferencesStore.write({
+      ...preferences,
+      holes: next.holes,
+      players: next.players,
+      // Only a window picked by hand is worth remembering. One that was moved
+      // to fit the hour would be the wrong place to start tomorrow morning.
+      from: changes.from ?? preferences.from,
+      to: changes.to ?? preferences.to,
+    });
     setSubmitting(true);
     router.push(`/tee-times?${serializeSearch({ ...next, day: null, view: "list" })}`);
   };

@@ -37,10 +37,39 @@ test("TeeItUp: UTC times become course time and cent fees become a dollar range"
   ]);
 });
 
-test("TeeItUp: empty and malformed responses yield no tee times", () => {
+test("TeeItUp: a slot closed to singles carries its smallest group", () => {
+  const slot = (extra: object) => ({ teetime: "2026-04-18T11:30:00.000Z", backNine: false, maxPlayers: 4, ...extra });
+  const min = (extra: object) => formatPHXResponse([{ teetimes: [slot(extra) as never] }], DATE).map((t) => [t.holes, t.minPlayers]);
+
+  // The rates say who can book, separately for each hole count.
+  assert.deepEqual(
+    min({
+      minPlayers: 1,
+      rates: [
+        { holes: 9, greenFeeWalking: 1200, allowedPlayers: [2, 3, 4] },
+        { holes: 18, greenFeeWalking: 2400, allowedPlayers: [2, 3, 4] },
+        { holes: 18, greenFeeWalking: 3000, allowedPlayers: [1, 2, 3, 4] },
+      ],
+    }),
+    [[9, 2], [18, undefined]]
+  );
+  // Without them, the slot's own figure is used.
+  assert.deepEqual(min({ minPlayers: 2, rates: [{ holes: 18, greenFeeWalking: 2400 }] }), [[18, 2]]);
+  // Open to singles: nothing is recorded.
+  const open = formatPHXResponse(
+    [{ teetimes: [slot({ minPlayers: 1, rates: [{ holes: 18, allowedPlayers: [1, 2, 3, 4] }] }) as never] }],
+    DATE
+  );
+  assert.equal("minPlayers" in open[0], false);
+});
+
+test("TeeItUp: an empty tee sheet has no tee times, and anything else is a failure", () => {
   assert.deepEqual(formatPHXResponse([{ teetimes: [] }], DATE), []);
   assert.deepEqual(formatPHXResponse([], DATE), []);
-  assert.deepEqual(formatPHXResponse("<html>blocked</html>" as never, DATE), []);
+  // Read as "no tee times", these would make a course we couldn't read look fully booked.
+  assert.throws(() => formatPHXResponse("<html>blocked</html>" as never, DATE));
+  assert.throws(() => formatPHXResponse({ error: "nope" } as never, DATE));
+  assert.throws(() => formatPHXResponse([{ times: [] }] as never, DATE));
 });
 
 test("ForeUp: a 9/18 slot becomes one tee time per hole count with its own fee", () => {
@@ -82,11 +111,44 @@ test("ForeUp: the same time on several nines merges into one slot", () => {
   assert.equal(result.find((t) => t.holes === 9)?.availablePlayers, 4);
 });
 
-test("ForeUp: nine-hole courses never offer 18, and bad payloads are empty", () => {
+test("ForeUp: a slot closed to singles carries its smallest group", () => {
+  const slot = { time: "2026-04-18 09:04", holes: 9, available_spots: 4, green_fee: 25 };
+  const min = (...slots: object[]) => formatForeupResponse(slots as never, DATE).map((t) => t.minPlayers);
+
+  // `minimum_players` stays at 1 on these, so the allowed sizes are what counts.
+  assert.deepEqual(min({ ...slot, minimum_players: 1, allowed_group_sizes: ["2", "3", "4"] }), [2]);
+  assert.deepEqual(min({ ...slot, minimum_players: 1, allowed_group_sizes: ["1", "2", "3", "4"] }), [undefined]);
+  assert.deepEqual(min({ ...slot, minimum_players: "2" }), [2]);
+  assert.deepEqual(min(slot), [undefined]);
+  // The same time on two nines: a single can book if either nine takes one.
+  assert.deepEqual(
+    min(
+      { ...slot, teesheet_side_name: "Fox", allowed_group_sizes: ["2", "3", "4"] },
+      { ...slot, teesheet_side_name: "Heron", allowed_group_sizes: ["1", "2"] }
+    ),
+    [undefined]
+  );
+  assert.deepEqual(
+    min(
+      { ...slot, teesheet_side_name: "Fox", allowed_group_sizes: ["3", "4"] },
+      { ...slot, teesheet_side_name: "Heron", allowed_group_sizes: ["2", "3", "4"] }
+    ),
+    [2]
+  );
+});
+
+test("ForeUp: nine-hole courses never offer 18", () => {
   const slot = { time: "2026-04-18 15:10", holes: "9/18", available_spots: 3, green_fee: "24.00" };
   assert.deepEqual(
     formatForeupResponse([slot], DATE, true).map((t) => t.holes),
     [9]
   );
-  assert.deepEqual(formatForeupResponse({ error: "nope" } as never, DATE), []);
+});
+
+test("ForeUp: a closed course has no tee times, and anything else is a failure", () => {
+  assert.deepEqual(formatForeupResponse([], DATE), []);
+  // What ForeUp sends for a course that isn't taking bookings online.
+  assert.deepEqual(formatForeupResponse(false, DATE), []);
+  assert.throws(() => formatForeupResponse({ error: "nope" } as never, DATE));
+  assert.throws(() => formatForeupResponse("<html>blocked</html>" as never, DATE));
 });

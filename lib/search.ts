@@ -119,16 +119,49 @@ export const cleanDates = (values: string[], today: string): string[] => {
   return [...new Set(valid)].sort().slice(0, MAX_DAYS);
 };
 
+/** The date and hour at the courses: enough to tell which searches can still find something. */
+export type Clock = { date: string; hours: number };
+
+/**
+ * The day a search starts on when none has been chosen: today, or tomorrow once
+ * the latest tee-off hour has gone by and today has nothing left to find.
+ */
+export const startingDates = ({ date, hours }: Clock): string[] => [
+  hours >= LATEST_HOUR ? addDays(date, 1) : date,
+];
+
+/**
+ * The time window a search starts with when none has been chosen: the saved
+ * one, unless the search is for today alone and that window is already over.
+ * Nothing could match it then, so it becomes the rest of today.
+ */
+export const startingWindow = (
+  dates: string[],
+  saved: Pick<Preferences, "from" | "to">,
+  now: Clock
+): Pick<Preferences, "from" | "to"> => {
+  const over = dates.length === 1 && dates[0] === now.date && now.hours >= saved.to;
+  return over
+    ? { from: Math.min(now.hours, LATEST_HOUR - 1), to: LATEST_HOUR }
+    : { from: saved.from, to: saved.to };
+};
+
 /**
  * Read a search out of the URL. Anything missing or invalid falls back to the
  * person's saved preferences, and to today when there are no usable dates, so
  * every URL produces a search that can run.
+ *
+ * With `hour`, the current hour at the courses, the fallbacks also avoid a
+ * search that is already over: see `startingDates` and `startingWindow`. A
+ * window written in the URL is always kept as it is.
  */
 export const parseSearch = (
   params: URLSearchParams,
   preferences: Preferences,
-  today: string
+  today: string,
+  hour?: number
 ): Search => {
+  const now = hour === undefined ? null : { date: today, hours: hour };
   const dates = cleanDates((params.get("dates") ?? "").split(","), today);
   const day = params.get("day");
   const query: Record<string, string | null> = {};
@@ -137,9 +170,12 @@ export const parseSearch = (
       query[key] = params.get(key);
     }
   );
-  const resolvedDates = dates.length ? dates : [today];
+  const resolvedDates = dates.length ? dates : now ? startingDates(now) : [today];
+  const parsed = parsePreferences(query, preferences);
+  const windowChosen = query.from !== null || query.to !== null;
   return {
-    ...parsePreferences(query, preferences),
+    ...parsed,
+    ...(now && !windowChosen ? startingWindow(resolvedDates, parsed, now) : {}),
     dates: resolvedDates,
     day: day && resolvedDates.length > 1 && resolvedDates.includes(day) ? day : null,
     view: params.get("view") === "map" ? "map" : "list",

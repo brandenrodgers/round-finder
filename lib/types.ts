@@ -11,6 +11,11 @@ export type TeeTime = {
   time: ClockTime;
   holes: Holes;
   availablePlayers: number;
+  /**
+   * The smallest group the course will book into this slot, set only when it
+   * is more than one. Courses often keep singles out of their busiest times.
+   */
+  minPlayers?: number;
   startSide: "front" | "back";
   /**
    * Green fee per player in USD, when the booking platform reports one. When a

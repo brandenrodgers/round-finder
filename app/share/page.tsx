@@ -132,6 +132,7 @@ export default async function SharePage({ searchParams }: { searchParams: Search
                   <>
                     {holes} holes · {teeTime.availablePlayers}{" "}
                     {teeTime.availablePlayers === 1 ? "spot" : "spots"} open
+                    {teeTime.minPlayers ? ` · Groups of ${teeTime.minPlayers} or more` : ""}
                     {price ? ` · ${price} per player` : ""}
                     {teeTime.startSide === "back" ? " · Starts on the back nine" : ""}
                   </>
